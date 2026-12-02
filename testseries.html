@@ -3688,16 +3688,33 @@ async function liveSaveRemark(){
 }
 // ═══ CLASS STUDENT LISTS (master): upload once, reuse in every exam ═══
 function csvSplit(line){const o=[];let c='',q=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(q&&line[i+1]==='"'){c+='"';i++}else q=!q}else if(ch===','&&!q){o.push(c);c=''}else c+=ch}o.push(c);return o.map(x=>x.trim())}
-function parseStudentLines(text,order){   // order: 'rn' = register no first, 'nr' = name first
+function parseStudentLines(text,order){   // order: 'rn' = register no first, 'nr' = name first (only a hint: columns are auto-detected)
   const out=[],seen=new Set();
+  const regLike=s=>/\d/.test(String(s))&&!/\s/.test(String(s).trim());   // a register number has digits and no spaces; a name does not
   String(text).split(/\r?\n/).forEach(raw=>{
     const l=raw.trim();if(!l)return;
-    let cells=l.includes('\t')?l.split('\t').map(x=>x.trim()):l.includes(',')?csvSplit(l):l.includes(';')?l.split(';').map(x=>x.trim()):null;
-    if(!cells){const m=order==='nr'?l.match(/^(.+)\s+(\S+)$/):l.match(/^(\S+)\s+(.+)$/);cells=m?[m[1],m[2]]:[l]}
-    cells=cells.filter(x=>x!=='');if(!cells.length)return;
-    let reg=order==='nr'&&cells.length>1?cells[1]:cells[0],name=order==='nr'&&cells.length>1?cells[0]:(cells[1]||'');
-    if(!out.length&&/^(reg|register|roll|s\.?\s*no|sl|sr|name)/i.test(reg+' '+name)&&/(reg|roll|name)/i.test(l)&&!/\d{3}/.test(l))return;   // header row
-    reg=reg.replace(/\s+/g,'').toUpperCase();if(!reg||seen.has(reg))return;seen.add(reg);out.push({reg,name:name.trim()});
+    let cells=l.includes('\t')?l.split('\t'):l.includes(',')?csvSplit(l):l.includes(';')?l.split(';'):null,reg,name;
+    if(cells){
+      cells=cells.map(x=>x.trim()).filter(x=>x!=='');if(!cells.length)return;
+      if(cells.length>=3){   // e.g. Sl.no, Reg no, Name — pick the longest number-like cell as the register no, the first wordy cell as the name
+        const rc=cells.filter(regLike).sort((a,b)=>b.length-a.length)[0];
+        reg=rc||cells[0];name=cells.find(c=>c!==reg&&!regLike(c)&&/[A-Za-z]/.test(c))||'';
+      }else{
+        reg=cells[0];name=cells[1]||'';
+        if(order==='nr'&&cells.length>1){reg=cells[1];name=cells[0]}
+        if(name&&!regLike(reg)&&regLike(name)){const x=reg;reg=name;name=x}   // columns were the other way round
+      }
+    }else{
+      const tk=l.split(/\s+/);
+      if(tk.length===1){reg=tk[0];name=''}
+      else if(regLike(tk[0])){reg=tk[0];name=tk.slice(1).join(' ')}
+      else if(regLike(tk[tk.length-1])){reg=tk[tk.length-1];name=tk.slice(0,-1).join(' ')}
+      else if(order==='nr'){reg=tk[tk.length-1];name=tk.slice(0,-1).join(' ')}
+      else{reg=tk[0];name=tk.slice(1).join(' ')}
+    }
+    if(!out.length&&!regLike(reg)&&!regLike(name)&&/(reg|roll|name|s\.?\s*no|sl\b)/i.test(l))return;   // header row
+    name=name.replace(/\s+/g,' ').trim();reg=reg.replace(/\s+/g,'').toUpperCase();   // names keep their spaces and capitals
+    if(!reg||seen.has(reg))return;seen.add(reg);out.push({reg,name});
   });
   return out;
 }
@@ -3715,7 +3732,7 @@ async function classFileChosen(){
 }
 function classListPreview(){
   const rows=parseStudentLines(document.getElementById('cl-text').value,document.getElementById('cl-order').value);
-  document.getElementById('cl-preview').innerHTML=rows.length?`${rows.length} students found. First rows: <b>${rows.slice(0,3).map(r=>liveEsc(r.reg+' — '+(r.name||'(no name)'))).join(' · ')}</b>`:'No students found.';
+  document.getElementById('cl-preview').innerHTML=rows.length?`${rows.length} students found. First rows (register number → name): <b>${rows.slice(0,3).map(r=>liveEsc(r.reg+' → '+(r.name||'(no name)'))).join(' · ')}</b>`:'No students found.';
 }
 async function classListSave(){
   const c=document.getElementById('cl-class').value,rows=parseStudentLines(document.getElementById('cl-text').value,document.getElementById('cl-order').value);
