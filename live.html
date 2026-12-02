@@ -42,8 +42,9 @@ select option{background:var(--navy)}
   <p class="eyebrow">Naveenified · Live Test</p><h1>Enter your exam</h1>
   <div class="card">
     <div id="sebnote" style="font-size:.75rem;color:var(--muted)"></div>
-    <label>Exam</label><select id="exam" onchange="syncPin()"></select><a href="#" onclick="loadExams();return false" style="font-size:.75rem;color:var(--gold)">↻ Refresh list</a>
-    <label>Register number</label><input id="reg" autocomplete="off"/>
+    <label>Exam</label><select id="exam" onchange="syncPin();whoLookup()"></select><a href="#" onclick="loadExams();return false" style="font-size:.75rem;color:var(--gold)">↻ Refresh list</a>
+    <label>Register number</label><input id="reg" autocomplete="off" oninput="whoLookup()"/>
+    <div id="whoami" style="min-height:1.5em;margin-top:.5rem;font-size:.95rem"></div>
     <label>Your name</label><input id="nm" autocomplete="off"/>
     <div id="pinwrap"><label>6-digit PIN (on your slip)</label><input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"/></div>
     <div class="msg" id="lmsg"></div>
@@ -145,6 +146,21 @@ async function checkAccess(){
   }
 }
 function netCopy(){const t=NEED.map(n=>n.host).join('\n'),f=()=>prompt('Copy these addresses:',t);(navigator.clipboard?navigator.clipboard.writeText(t).then(()=>alert('Copied:\n'+t)).catch(f):f())}
+let whoT=null,whoSeq=0;
+function whoLookup(){clearTimeout(whoT);whoT=setTimeout(doWho,350)}
+async function doWho(){   // shows whose exam this register number belongs to, so nobody writes someone else's exam by mistake
+  const reg=$('reg').value.trim(),ex=$('exam').value,el=$('whoami'),nm=$('nm'),seq=++whoSeq;
+  if(nm.dataset.auto==='1'){nm.value='';nm.dataset.auto=''}nm.readOnly=false;
+  if(!reg||!ex){el.textContent='';return}
+  if(!sb){await checkAccess();if(seq!==whoSeq)return}
+  const {data,error}=await sb.rpc('live_lookup_student',{p_exam:ex,p_reg:reg});
+  if(seq!==whoSeq)return;
+  if(error||!data){el.textContent='';return}
+  if(!data.found){el.innerHTML='<span style="color:var(--red)">✗ This register number is not on the list for this exam. Please check it.</span>';return}
+  if(data.name){nm.value=data.name;nm.readOnly=true;nm.dataset.auto='1';
+    el.innerHTML='<span style="color:var(--green)">✓ You are signing in as <b>'+esc(data.name)+'</b></span><br><span style="color:var(--muted);font-size:.8rem">Not you? Correct the register number above.</span>'}
+  else el.innerHTML='<span style="color:var(--green)">✓ Register number found.</span> <span style="color:var(--muted)">Please type your name below.</span>';
+}
 function syncPin(){const e=exams.find(x=>x.id===$('exam').value);$('pinwrap').style.display=e&&e.pin_mode==='none'?'none':'block'}
 (async()=>{if(isSEB)document.querySelectorAll('[onclick="window.print()"]').forEach(b=>b.style.display='none');await checkAccess();loadExams()})();
 
