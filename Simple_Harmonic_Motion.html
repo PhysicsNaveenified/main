@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Every Joule — 3D Pop-Up Simple Harmonic Motion Textbook</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #d6c5ad;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #webglContainer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+
+    #webglContainer.grabbing {
+      cursor: grabbing;
+    }
+
+    #webglContainer.hover-interactive {
+      cursor: pointer;
+    }
+
+    #webglContainer.magnifier-active {
+      cursor: none;
+    }
+
+    /* Optical Brass & Glass Magnifying Loupe Overlay */
+    #magnifierOverlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 45;
+      display: none;
+      will-change: transform;
+    }
+
+    .loupe-ring {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: 4.5px solid #b45309;
+      box-shadow:
+        0 0 0 2px #121417,
+        0 12px 28px rgba(18, 20, 23, 0.35),
+        inset 0 0 18px rgba(255, 255, 255, 0.65);
+      background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.42), rgba(248, 250, 252, 0.08) 65%, rgba(234, 179, 8, 0.16));
+      backdrop-filter: contrast(1.08) brightness(1.04);
+      -webkit-backdrop-filter: contrast(1.08) brightness(1.04);
+      position: relative;
+      transform: translate(-50%, -50%);
+    }
+
+    .loupe-handle {
+      position: absolute;
+      width: 10px;
+      height: 36px;
+      background: linear-gradient(90deg, #78350f, #d97706, #92400e);
+      border: 2px solid #121417;
+      border-radius: 999px;
+      bottom: -28px;
+      right: -12px;
+      transform: rotate(-38deg);
+      box-shadow: 2px 4px 10px rgba(0,0,0,0.3);
+    }
+
+    .loupe-card {
+      position: absolute;
+      left: 56px;
+      top: -42px;
+      width: 320px;
+      max-width: calc(100vw - 110px);
+      background: #fffdf7;
+      border: 2.5px solid #090b0e;
+      box-shadow: 0 18px 40px rgba(9, 11, 14, 0.34), 4px 4px 0px #090b0e;
+      border-radius: 16px;
+      padding: 13px 15px;
+      color: #090b0e;
+      transition: left 0.14s ease, top 0.14s ease;
+    }
+
+    .loupe-card sub {
+      font-size: 0.72em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+      bottom: -0.24em;
+    }
+
+    .loupe-card.flip-left {
+      left: -376px;
+    }
+
+    .loupe-card.flip-left {
+      left: -366px;
+    }
+
+    .loupe-card.flip-up {
+      top: -210px;
+    }
+
+    /* 3D Force Vector Floating Badges */
+    .force-tag {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 18;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      color: #ffffff;
+      border: 1.5px solid #121417;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.22);
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      display: none;
+    }
+
+    /* Minimalist floating pill bar */
+    .bottom-pill {
+      background: rgba(252, 250, 242, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid #121417;
+      box-shadow: 0 10px 28px rgba(18, 20, 23, 0.24), 0 3px 0 #121417;
+    }
+
+    .pill-btn {
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #121417;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      background: rgba(18, 20, 23, 0.09);
+    }
+
+    .pill-btn.active {
+      background: #121417;
+      color: #fcfaf2;
+    }
+
+    /* Bottom-Left Magnifying Glass Button */
+    .mag-fab {
+      background: #fcfaf2;
+      border: 2px solid #121417;
+      box-shadow: 0 8px 22px rgba(18, 20, 23, 0.24), 0 3px 0 #121417;
+      color: #121417;
+      transition: all 0.16s ease;
+    }
+
+    .mag-fab:hover {
+      transform: translateY(-2px);
+      background: #fef3c7;
+    }
+
+    .mag-fab.active {
+      background: #f59e0b;
+      color: #121417;
+      box-shadow: 0 4px 12px rgba(245, 158, 11, 0.45), 0 2px 0 #121417;
+      transform: translateY(1px);
+    }
+
+    /* Collapsible Parameters Drawer */
+    .params-popover {
+      background: rgba(252, 250, 242, 0.98);
+      border: 2.5px solid #121417;
+      box-shadow: 0 18px 40px rgba(18, 20, 23, 0.28), 0 4px 0 #121417;
+      transform-origin: bottom center;
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .params-popover.hidden-drawer {
+      opacity: 0;
+      transform: translateX(-50%) translateY(12px) scale(0.96);
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .params-popover:not(.hidden-drawer) {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    input[type="range"].book-range {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #d8cfc0;
+      border: 1.5px solid #121417;
+      outline: none;
+    }
+
+    input[type="range"].book-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 2px solid #121417;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Viewport -->
+  <div id="webglContainer"></div>
+
+  <!-- Floating 3D Force Vector Labels -->
+  <div id="tagForce1" class="force-tag" style="background:#dc2626;">mg (Weight)</div>
+  <div id="tagForce2" class="force-tag" style="background:#059669;">T (Tension)</div>
+  <div id="tagForce3" class="force-tag" style="background:#7c3aed;">−mg sinθ (Restoring)</div>
+  <div id="tagTheta" class="force-tag" style="background:#0f172a; color:#fef08a; border-color:#f59e0b;">θ = +0.0°</div>
+
+  <!-- Optical Magnifying Glass Lens + Live 2D Topic Reader Card -->
+  <div id="magnifierOverlay">
+    <div class="loupe-ring">
+      <div class="loupe-handle"></div>
+    </div>
+    <div id="loupeCard" class="loupe-card">
+      <div class="flex items-center justify-between gap-2 mb-1">
+        <span id="loupeKicker" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-300 text-[#090b0e] border border-[#090b0e]">
+          INSPECTOR LOUPE
+        </span>
+        <span id="loupeFormula" class="font-mono text-[11px] font-extrabold text-[#0055cc]">T = 2π√(L/g)</span>
+      </div>
+      <h3 id="loupeTitle" class="text-sm font-bold leading-snug mb-1 text-[#090b0e]" style="font-family: 'Playfair Display', serif;">
+        Hover over any part of the book
+      </h3>
+      <p id="loupeBody" class="text-[11.5px] font-medium leading-relaxed text-[#0f172a] mb-2">
+        Move the magnifying glass over the left page text, the glowing energy jars, the transfer tube, or the oscillating apparatus to inspect detailed physics notes.
+      </p>
+      <div id="loupeTelemetry" class="text-[11px] font-mono font-extrabold bg-[#ebe3d1] border-[1.5px] border-[#090b0e] rounded-lg px-2.5 py-1.5 text-[#090b0e]">
+        Ready to inspect...
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Left Whisper Hint -->
+  <div class="fixed top-3.5 left-3.5 z-20 pointer-events-none hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#fcfaf2]/95 border-2 border-[#121417] shadow-sm text-xs text-[#121417]">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#f59e0b] border border-[#121417]"></span>
+    <span class="font-bold">Drag background to orbit 3D book · Drag bob/block to release · Click flap on left page</span>
+  </div>
+
+  <!-- Bottom-Left Magnifying Glass Toggle Button -->
+  <div class="fixed bottom-3.5 left-3.5 z-30 flex items-center gap-2">
+    <button id="btnMagnifier" onclick="toggleMagnifier()" class="mag-fab w-11 h-11 rounded-full flex items-center justify-center cursor-pointer" title="Toggle Magnifying Glass Inspector">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="20" y1="20" x2="16.2" y2="16.2"></line>
+        <line x1="11" y1="8" x2="11" y2="14"></line>
+        <line x1="8" y1="11" x2="14" y2="11"></line>
+      </svg>
+    </button>
+    <span id="magHintBadge" class="hidden md:inline-block px-2.5 py-1 rounded-full bg-[#fcfaf2]/95 border border-[#121417] text-[11px] font-bold text-[#121417] shadow-sm">
+      Magnifier
+    </span>
+  </div>
+
+  <!-- Collapsible Apparatus Parameters Drawer -->
+  <div id="paramsDrawer" class="params-popover hidden-drawer fixed bottom-16 left-1/2 -translate-x-1/2 z-30 w-[92vw] max-w-md rounded-2xl p-4 text-[#121417]">
+    <div class="flex items-center justify-between border-b-2 border-[#121417]/15 pb-2 mb-3">
+      <span id="drawerTitle" class="font-serif text-base font-bold" style="font-family: 'Playfair Display', serif;">
+        Pendulum Apparatus Parameters
+      </span>
+      <button id="btnCloseParams" type="button" onclick="closeParamsDrawer(event)" onpointerup="closeParamsDrawer(event)" class="text-xs font-extrabold px-2.5 py-1 rounded-lg border border-[#121417]/30 bg-[#f3ede0] hover:bg-[#eab308] cursor-pointer">✕</button>
+    </div>
+
+    <div class="space-y-3 text-xs">
+      <div>
+        <div class="flex justify-between font-bold mb-1">
+          <span id="param1Label">String Length (L)</span>
+          <span id="param1Val" class="font-mono font-extrabold">1.00 m</span>
+        </div>
+        <input id="param1Slider" type="range" class="book-range" min="0.5" max="1.8" step="0.05" value="1.0" />
+      </div>
+
+      <div>
+        <div class="flex justify-between font-bold mb-1">
+          <span id="param2Label">Bob Mass (m)</span>
+          <span id="param2Val" class="font-mono font-extrabold">1.50 kg</span>
+        </div>
+        <input id="param2Slider" type="range" class="book-range" min="0.5" max="4.0" step="0.1" value="1.5" />
+      </div>
+
+      <div>
+        <div class="flex justify-between font-bold mb-1">
+          <span id="param3Label">Gravity (g)</span>
+          <span id="param3Val" class="font-mono font-extrabold">9.81 m/s²</span>
+        </div>
+        <input id="param3Slider" type="range" class="book-range" min="2.0" max="20.0" step="0.1" value="9.81" />
+      </div>
+
+      <div class="flex items-center justify-between pt-2 border-t border-[#121417]/15">
+        <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
+          <input id="chkDamping" type="checkbox" class="accent-[#121417] w-3.5 h-3.5 rounded cursor-pointer" />
+          <span>Air / Friction Damping</span>
+        </label>
+
+        <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
+          <input id="chkSlowMo" type="checkbox" class="accent-[#121417] w-3.5 h-3.5 rounded cursor-pointer" />
+          <span>0.25× Slow Motion</span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sleek Bottom Floating Pill Bar -->
+  <div class="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-30 bottom-pill rounded-full px-2 py-1.5 flex items-center gap-1 sm:gap-1.5 max-w-[78vw] sm:max-w-[92vw] overflow-x-auto">
+    <button id="btnPrevPage" class="pill-btn active" onclick="setSpread('pendulum')">
+      <span>← Pg 4–5: Pendulum</span>
+    </button>
+    <button id="btnNextPage" class="pill-btn" onclick="setSpread('spring')">
+      <span>Pg 6–7: Spring-Mass →</span>
+    </button>
+
+    <div class="w-px h-5 bg-[#121417]/20 mx-0.5"></div>
+
+    <button id="btnForces" class="pill-btn active" onclick="toggleForces()" title="Toggle 3D Force Vectors">
+      <span>↗ Forces</span>
+    </button>
+
+    <button id="btnPlayPause" class="pill-btn" onclick="togglePlayPause()">
+      <span id="playIcon">❚❚</span>
+      <span id="playLabel" class="hidden md:inline">Pause</span>
+    </button>
+
+    <button id="btnParams" class="pill-btn" onclick="toggleParamsDrawer()">
+      <span>⚙ Tune</span>
+    </button>
+
+    <button class="pill-btn" onclick="resetCameraView()" title="Reset 3D Camera Angle">
+      <span>⟲</span>
+    </button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // EVERY JOULE — HIGH-CONTRAST 3D WEBGL POP-UP TEXTBOOK FOR SHM
+    // =========================================================================
+
+    const container = document.getElementById('webglContainer');
+
+    // Global Application State
+    const appState = {
+      spread: 'pendulum', // 'pendulum' (Pages 4-5) | 'spring' (Pages 6-7)
+      isPlaying: true,
+      slowMo: false,
+      damping: false,
+      showForces: true,
+      magnifierActive: false,
+      flapOpen: false,
+      flapAngle: 0,
+      pageFlipProgress: 0, // visual page-turn transition pulse
+      selectedQuizOption: -1,
+
+      // Pendulum Physics State
+      pendulum: {
+        L: 1.0,
+        m: 1.5,
+        g: 9.81,
+        theta: 0.58,
+        omega: 0.0
+      },
+
+      // Spring-Mass Physics State
+      spring: {
+        k: 28.0,
+        m: 1.5,
+        x: 0.46,
+        v: 0.0
+      },
+
+      // Live Energy Stores
+      energy: {
+        Ek: 0,
+        Ep: 0,
+        maxScale: 10.0,
+        flowDir: 0,
+        flowRate: 0
+      },
+
+      // Raycast & Dragging State
+      interaction: {
+        hoveredObj: null,
+        draggingObj: null,
+        pointerDownPos: new THREE.Vector2(),
+        hasMoved: false
+      }
+    };
+
+    // =========================================================================
+    // 1. THREE.JS SCENE, CAMERA, RENDERER & RICH SUNLIT LIGHTING
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#d8c7af');
+    scene.fog = new THREE.Fog('#d8c7af', 17, 36);
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+    const DEFAULT_CAM_POS = new THREE.Vector3(0.0, 6.2, 7.5);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(0.0, 0.45, 0.08);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    container.appendChild(renderer.domElement);
+
+    // OrbitControls — Smooth 3D Mouse Hold & Drag Rotation/Tilt
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.rotateSpeed = 0.82;
+    controls.zoomSpeed = 0.85;
+    controls.panSpeed = 0.7;
+    controls.minDistance = 4.0;
+    controls.maxDistance = 14.5;
+    controls.maxPolarAngle = Math.PI * 0.465;
+    controls.minPolarAngle = 0.12;
+    controls.update();
+
+    // Warm Golden Sunlit Desk Lighting
+    const hemiLight = new THREE.HemisphereLight('#fffef8', '#bba990', 0.82);
+    hemiLight.position.set(0, 12, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff6e0', 0.94);
+    sunLight.position.set(-5.5, 9.2, 4.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 2.0;
+    sunLight.shadow.camera.far = 24.0;
+    const dShadow = 6.2;
+    sunLight.shadow.camera.left = -dShadow;
+    sunLight.shadow.camera.right = dShadow;
+    sunLight.shadow.camera.top = dShadow;
+    sunLight.shadow.camera.bottom = -dShadow;
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.radius = 3.2;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight('#f8efe0', 0.30);
+    fillLight.position.set(6.0, 4.5, -3.5);
+    scene.add(fillLight);
+
+    // =========================================================================
+    // 2. WARM OAK TABLETOP & RICHER SATURATED SAGE-TEAL DESK MAT
+    // =========================================================================
+    function createWoodTexture() {
+      const c = document.createElement('canvas');
+      c.width = 1024;
+      c.height = 1024;
+      const g = c.getContext('2d');
+      g.fillStyle = '#d7c5ac';
+      g.fillRect(0, 0, 1024, 1024);
+
+      const plankH = 128;
+      for (let p = 0; p < 8; p++) {
+        const y0 = p * plankH;
+        g.fillStyle = p % 2 === 0 ? 'rgba(182, 160, 132, 0.25)' : 'rgba(232, 218, 198, 0.25)';
+        g.fillRect(0, y0, 1024, plankH);
+
+        g.strokeStyle = 'rgba(120, 102, 80, 0.28)';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(0, y0);
+        g.lineTo(1024, y0);
+        g.stroke();
+
+        for (let i = 0; i < 45; i++) {
+          const gy = y0 + Math.random() * plankH;
+          g.strokeStyle = `rgba(135, 115, 90, ${0.06 + Math.random() * 0.08})`;
+          g.lineWidth = 1 + Math.random() * 1.5;
+          g.beginPath();
+          g.moveTo(0, gy);
+          g.bezierCurveTo(340, gy + (Math.random() - 0.5) * 8, 680, gy + (Math.random() - 0.5) * 8, 1024, gy);
+          g.stroke();
+        }
+      }
+
+      const grad = g.createLinearGradient(0, 0, 1024, 1024);
+      grad.addColorStop(0, 'rgba(55, 45, 32, 0.14)');
+      grad.addColorStop(0.35, 'rgba(255, 250, 238, 0.12)');
+      grad.addColorStop(0.7, 'rgba(55, 45, 32, 0.10)');
+      grad.addColorStop(1, 'rgba(255, 250, 238, 0.10)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 1024, 1024);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2.5, 2.5);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const tableMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(42, 42),
+      new THREE.MeshStandardMaterial({ map: createWoodTexture(), roughness: 0.82, metalness: 0.02 })
+    );
+    tableMesh.rotation.x = -Math.PI / 2;
+    tableMesh.position.y = -0.04;
+    tableMesh.receiveShadow = true;
+    scene.add(tableMesh);
+
+    function createRoundedRectShape(w, h, r) {
+      const s = new THREE.Shape();
+      const x = -w / 2, y = -h / 2;
+      s.moveTo(x + r, y);
+      s.lineTo(x + w - r, y);
+      s.quadraticCurveTo(x + w, y, x + w, y + r);
+      s.lineTo(x + w, y + h - r);
+      s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      s.lineTo(x + r, y + h);
+      s.quadraticCurveTo(x, y + h, x, y + h - r);
+      s.lineTo(x, y + r);
+      s.quadraticCurveTo(x, y, x + r, y);
+      return s;
+    }
+
+    // Richer Saturated Sage-Teal Desk Mat (#74988c)
+    const matGeo = new THREE.ExtrudeGeometry(createRoundedRectShape(10.8, 6.2, 0.28), {
+      depth: 0.035,
+      bevelEnabled: true,
+      bevelThickness: 0.01,
+      bevelSize: 0.015,
+      bevelSegments: 3
+    });
+    matGeo.rotateX(Math.PI / 2);
+    const deskMatMesh = new THREE.Mesh(
+      matGeo,
+      new THREE.MeshStandardMaterial({ color: '#74988c', roughness: 0.88, metalness: 0.0 })
+    );
+    deskMatMesh.position.y = 0.0;
+    deskMatMesh.receiveShadow = true;
+    scene.add(deskMatMesh);
+
+    // =========================================================================
+    // 3. 3D HARDCOVER POP-UP BOOK (VIBRANT GOLDEN COVER & ANIMATED TURNING LEAF)
+    // =========================================================================
+    const bookGroup = new THREE.Group();
+    scene.add(bookGroup);
+
+    function addInkEdges(mesh, thresholdAngle = 24, opacity = 0.90) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
+      const line = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: '#121417', transparent: true, opacity })
+      );
+      mesh.add(line);
+      return line;
+    }
+
+    // Vibrant Golden-Yellow Hardcover Boards (#eab308)
+    const coverMat = new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.58, metalness: 0.05 });
+    const coverGeo = new THREE.BoxGeometry(8.15, 0.08, 5.25);
+    const hardCoverMesh = new THREE.Mesh(coverGeo, coverMat);
+    hardCoverMesh.position.set(0, 0.04, 0.05);
+    hardCoverMesh.castShadow = true;
+    hardCoverMesh.receiveShadow = true;
+    addInkEdges(hardCoverMesh, 30, 0.45);
+    bookGroup.add(hardCoverMesh);
+
+    // Rich Cobalt Bookmark Ribbon
+    const ribbonMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 0.02, 0.36),
+      new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.65 })
+    );
+    ribbonMesh.position.set(-0.22, 0.05, 2.66);
+    ribbonMesh.rotation.y = 0.06;
+    bookGroup.add(ribbonMesh);
+
+    // Stacked Page Blocks
+    const pageBlockMat = new THREE.MeshStandardMaterial({ color: '#efe5d1', roughness: 0.85 });
+    const leftBlock = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.16, 4.98), pageBlockMat);
+    leftBlock.position.set(-1.97, 0.14, 0.03);
+    leftBlock.castShadow = true;
+    leftBlock.receiveShadow = true;
+    addInkEdges(leftBlock, 30, 0.32);
+    bookGroup.add(leftBlock);
+
+    const rightBlock = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.16, 4.98), pageBlockMat);
+    rightBlock.position.set(1.97, 0.14, 0.03);
+    rightBlock.castShadow = true;
+    rightBlock.receiveShadow = true;
+    addInkEdges(rightBlock, 30, 0.32);
+    bookGroup.add(rightBlock);
+
+    function createCurvedPageGeometry(isLeft) {
+      const width = 3.92;
+      const depth = 4.98;
+      const segX = 36;
+      const segZ = 16;
+      const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
+      geo.rotateX(-Math.PI / 2);
+
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const lx = pos.getX(i);
+        const u = isLeft ? (width / 2 - lx) / width : (lx + width / 2) / width;
+        const archY = 0.21 + Math.sin(u * Math.PI * 0.88) * 0.13 - u * 0.03;
+        pos.setY(i, archY);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Physical Turning Paper Sheet that sweeps across the spine when switching spreads!
+    const turningSheetPivot = new THREE.Group();
+    turningSheetPivot.position.set(0, 0.23, 0.03);
+    turningSheetPivot.visible = false;
+    bookGroup.add(turningSheetPivot);
+
+    const turningSheetGeo = new THREE.PlaneGeometry(3.90, 4.96, 24, 8);
+    turningSheetGeo.rotateX(-Math.PI / 2);
+    turningSheetGeo.translate(1.95, 0.02, 0);
+    const turningSheetMesh = new THREE.Mesh(
+      turningSheetGeo,
+      new THREE.MeshStandardMaterial({ color: '#fcfaf2', roughness: 0.82, side: THREE.DoubleSide })
+    );
+    turningSheetMesh.castShadow = true;
+    turningSheetPivot.add(turningSheetMesh);
+
+    // =========================================================================
+    // 4. ULTRA-CRISP HIGH-CONTRAST EDITORIAL PAGE TEXTURES (2048 x 2600)
+    // =========================================================================
+    const leftPageCanvas = document.createElement('canvas');
+    leftPageCanvas.width = 2048;
+    leftPageCanvas.height = 2600;
+    const leftCtx = leftPageCanvas.getContext('2d');
+    const leftPageTexture = new THREE.CanvasTexture(leftPageCanvas);
+    leftPageTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    leftPageTexture.encoding = THREE.sRGBEncoding;
+
+    const rightPageCanvas = document.createElement('canvas');
+    rightPageCanvas.width = 2048;
+    rightPageCanvas.height = 2600;
+    const rightCtx = rightPageCanvas.getContext('2d');
+    const rightPageTexture = new THREE.CanvasTexture(rightPageCanvas);
+    rightPageTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    rightPageTexture.encoding = THREE.sRGBEncoding;
+
+    const leftPageHotspots = {
+      checkboxes: [
+        { idx: 0, uMin: 0.19, uMax: 0.84, vMin: 0.625, vMax: 0.662 },
+        { idx: 1, uMin: 0.19, uMax: 0.84, vMin: 0.666, vMax: 0.703 },
+        { idx: 2, uMin: 0.19, uMax: 0.84, vMin: 0.707, vMax: 0.744 }
+      ]
+    };
+
+    /**
+     * Renders mixed text runs with true typographic subscripts (lowered & scaled)
+     * and Greek/math symbols on a 2D canvas context.
+     * Each segment can be:
+     *   { t: 'text' } | { sub: 'k' } | { sup: '2' } | { color: '#...', t: '...' } | { subColor: '#...', sub: '...' }
+     */
+    function drawRichRuns(ctx, runs, x, y, opts = {}) {
+      const baseFont = opts.font || '600 36px "Playfair Display", Georgia, serif';
+      const baseColor = opts.color || '#090b0e';
+      const subFont = opts.subFont || '700 25px "Inter", sans-serif';
+      const supFont = opts.supFont || '700 24px "Inter", sans-serif';
+      const subOffset = opts.subOffset || 11;
+      const supOffset = opts.supOffset || -16;
+
+      let cursorX = x;
+      runs.forEach((seg) => {
+        if (seg.sub !== undefined) {
+          ctx.save();
+          ctx.font = subFont;
+          ctx.fillStyle = seg.color || baseColor;
+          ctx.fillText(seg.sub, cursorX, y + subOffset);
+          cursorX += ctx.measureText(seg.sub).width + 2;
+          ctx.restore();
+        } else if (seg.sup !== undefined) {
+          ctx.save();
+          ctx.font = supFont;
+          ctx.fillStyle = seg.color || baseColor;
+          ctx.fillText(seg.sup, cursorX, y + supOffset);
+          cursorX += ctx.measureText(seg.sup).width + 2;
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.font = seg.font || baseFont;
+          ctx.fillStyle = seg.color || baseColor;
+          ctx.fillText(seg.t || '', cursorX, y);
+          cursorX += ctx.measureText(seg.t || '').width;
+          ctx.restore();
+        }
+      });
+      return cursorX;
+    }
+
+    function renderLeftPageEditorial() {
+      const ctx = leftCtx;
+      const W = leftPageCanvas.width;
+      const H = leftPageCanvas.height;
+
+      // High-contrast crisp warm paper (#fffdf8)
+      ctx.fillStyle = '#fffdf8';
+      ctx.fillRect(0, 0, W, H);
+
+      // Spine shading gradient
+      const spineGrad = ctx.createLinearGradient(W - 160, 0, W, 0);
+      spineGrad.addColorStop(0, 'rgba(9, 11, 14, 0)');
+      spineGrad.addColorStop(1, 'rgba(9, 11, 14, 0.18)');
+      ctx.fillStyle = spineGrad;
+      ctx.fillRect(W - 160, 0, 160, H);
+
+      const isPend = appState.spread === 'pendulum';
+      const L = appState.pendulum.L;
+      const g = appState.pendulum.g;
+      const k = appState.spring.k;
+      const m = isPend ? appState.pendulum.m : appState.spring.m;
+      const T = isPend ? 2 * Math.PI * Math.sqrt(L / g) : 2 * Math.PI * Math.sqrt(m / k);
+
+      // High-Contrast Running Header
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 27px "Inter", sans-serif';
+      ctx.fillText(isPend ? 'LESSON 1  ·  SIMPLE PENDULUM SHM (θ, ω)' : 'LESSON 2  ·  SPRING-MASS SHM (k, x)', 220, 115);
+
+      // Crisp Handwritten Margin Calculations with True Subscripts & Greek Symbols
+      ctx.save();
+      ctx.translate(115, 660);
+      ctx.rotate(-0.035);
+      if (isPend) {
+        drawRichRuns(ctx, [
+          { t: 'T = 2π√(' }, { t: L.toFixed(1) }, { t: '/' }, { t: g.toFixed(1) }, { t: ')' }
+        ], 0, 0, { font: '700 40px "Caveat", cursive', color: '#090b0e', subFont: '700 26px "Inter", sans-serif' });
+
+        drawRichRuns(ctx, [
+          { t: '  = ' }, { t: T.toFixed(2) }, { t: ' s' }
+        ], 0, 48, { font: '700 40px "Caveat", cursive', color: '#090b0e' });
+
+        drawRichRuns(ctx, [
+          { t: 'E' }, { sub: 'tot' }, { t: ` = ${(appState.energy.Ek + appState.energy.Ep).toFixed(2)} J` }
+        ], 0, 122, { font: '700 40px "Caveat", cursive', color: '#0055cc', subFont: '800 24px "Inter", sans-serif', subOffset: 8 });
+
+        ctx.fillStyle = '#090b0e';
+        ctx.font = '700 38px "Caveat", cursive';
+        ctx.fillText('(ΔE = 0, conserved)', 10, 168);
+      } else {
+        drawRichRuns(ctx, [
+          { t: `T = 2π√(${m.toFixed(1)}/${k.toFixed(0)})` }
+        ], 0, 0, { font: '700 40px "Caveat", cursive', color: '#090b0e' });
+
+        drawRichRuns(ctx, [
+          { t: `  = ${T.toFixed(2)} s` }
+        ], 0, 48, { font: '700 40px "Caveat", cursive', color: '#090b0e' });
+
+        drawRichRuns(ctx, [
+          { t: 'F' }, { sub: 's' }, { t: ' = −k·x' }
+        ], 0, 122, { font: '700 40px "Caveat", cursive', color: '#b91c1c', subFont: '800 24px "Inter", sans-serif', subOffset: 8 });
+
+        drawRichRuns(ctx, [
+          { t: 'E' }, { sub: 'p' }, { t: ' = ½kx' }, { sup: '2' }
+        ], 0, 168, { font: '700 40px "Caveat", cursive', color: '#c2410c', subFont: '800 24px "Inter", sans-serif', supFont: '800 24px "Inter", sans-serif', subOffset: 8, supOffset: -14 });
+      }
+      ctx.restore();
+
+      const colX = 415;
+      const colW = 1360;
+
+      // Lesson Kicker Badge
+      ctx.fillStyle = isPend ? '#0055cc' : '#c2410c';
+      ctx.font = '800 30px "Inter", sans-serif';
+      ctx.fillText(
+        isPend ? 'LESSON 1  ·  GRAVITATIONAL RESTORING FORCE (θ)' : 'LESSON 2  ·  HOOKE’S LAW & ELASTIC STORES (x)',
+        colX, 275
+      );
+
+      // Maximum-Contrast Serif Title (#090b0e)
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '700 84px "Playfair Display", Georgia, serif';
+      ctx.fillText(isPend ? 'Simple pendulum SHM' : 'Spring-mass oscillator', colX, 372);
+
+      // High-Contrast Body Copy with Proper Subscripts & Greek Symbols
+      if (isPend) {
+        drawRichRuns(ctx, [
+          { t: 'As the bob swings through angle ' },
+          { t: 'θ', font: '700 42px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: ', every joule flows' }
+        ], colX, 458, { font: '600 40px "Playfair Display", Georgia, serif', color: '#090b0e' });
+
+        drawRichRuns(ctx, [
+          { t: 'between kinetic (' }, { t: 'E' }, { sub: 'k' },
+          { t: ') and gravitational potential (' }, { t: 'E' }, { sub: 'p' }, { t: ') stores.' }
+        ], colX, 510, { font: '600 40px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 26px "Inter", sans-serif' });
+
+        drawRichRuns(ctx, [
+          { t: 'Gravity pulls downward (mg), while tension (T) & angular' }
+        ], colX, 578, { font: 'italic 700 38px "Playfair Display", Georgia, serif', color: '#0f172a' });
+
+        drawRichRuns(ctx, [
+          { t: 'frequency ω = √(g/L) govern the harmonic motion.' }
+        ], colX, 628, { font: 'italic 700 38px "Playfair Display", Georgia, serif', color: '#0f172a' });
+      } else {
+        drawRichRuns(ctx, [
+          { t: 'Displacing the block by x stores elastic energy (' },
+          { t: 'E' }, { sub: 'p' }, { t: ' = ½kx' }, { sup: '2' }, { t: ')' }
+        ], colX, 458, { font: '600 40px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 26px "Inter", sans-serif', supFont: '800 25px "Inter", sans-serif' });
+
+        ctx.fillStyle = '#090b0e';
+        ctx.font = '600 40px "Playfair Display", Georgia, serif';
+        ctx.fillText('inside the coiled spring with angular frequency ω = √(k/m).', colX, 510);
+
+        drawRichRuns(ctx, [
+          { t: 'Hooke’s restoring force (F' }, { sub: 's' },
+          { t: ' = −kx) accelerates the mass back' }
+        ], colX, 578, { font: 'italic 700 38px "Playfair Display", Georgia, serif', color: '#0f172a', subFont: '800 25px "Inter", sans-serif' });
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'italic 700 38px "Playfair Display", Georgia, serif';
+        ctx.fillText('through equilibrium (x = 0) at maximum speed v.', colX, 628);
+      }
+
+      // High-Contrast Framed Equation Box with True Subscripts
+      ctx.fillStyle = '#f2ebdc';
+      ctx.fillRect(colX, 690, colW, 228);
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(colX, 690, colW, 228);
+
+      if (isPend) {
+        drawRichRuns(ctx, [
+          { t: 'T = 2π√(L/g)     &     F' }, { sub: 't' }, { t: ' = −mg sinθ' }
+        ], colX + 46, 788, { font: 'italic 700 64px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 38px "Inter", sans-serif', subOffset: 14 });
+
+        drawRichRuns(ctx, [
+          { t: 'Small-angle approximation: sinθ ≈ θ (in radians)  ·  E' }, { sub: 'total' }, { t: ' = E' }, { sub: 'k' }, { t: ' + E' }, { sub: 'p' }
+        ], colX + 46, 868, { font: '700 31px "Inter", sans-serif', color: '#090b0e', subFont: '800 22px "Inter", sans-serif', subOffset: 8 });
+      } else {
+        drawRichRuns(ctx, [
+          { t: 'T = 2π√(m/k)     &     F' }, { sub: 's' }, { t: ' = −kx' }
+        ], colX + 46, 788, { font: 'italic 700 66px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 38px "Inter", sans-serif', subOffset: 14 });
+
+        drawRichRuns(ctx, [
+          { t: 'Mechanical energy conservation:  E' }, { sub: 'total' }, { t: ' = ½mv' }, { sup: '2' }, { t: ' + ½kx' }, { sup: '2' }, { t: ' = ½kA' }, { sup: '2' }
+        ], colX + 46, 868, { font: '700 31px "Inter", sans-serif', color: '#090b0e', subFont: '800 22px "Inter", sans-serif', supFont: '800 22px "Inter", sans-serif', subOffset: 8, supOffset: -12 });
+      }
+
+      // Key Concepts Section with Proper Subscripts & Greek Symbols
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '900 28px "Inter", sans-serif';
+      ctx.fillText('KEY CONCEPTS', colX, 1005);
+
+      const keywordRows = isPend ? [
+        [
+          { t: 'Equilibrium (θ = 0): ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'Lowest height; speed & E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'k', color: '#0055cc' },
+          { t: ' = ½mv', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sup: '2', color: '#0f172a' },
+          { t: ' peak.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ],
+        [
+          { t: 'Turning points (±θ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { sub: '0', color: '#090b0e' },
+          { t: '): ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'Peak height h = L(1 − cosθ); E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'p', color: '#c2410c' },
+          { t: ' = mgh peaks.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ],
+        [
+          { t: 'Restoring force: ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'Tangential F', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 't', color: '#6d28d9' },
+          { t: ' = −mg sinθ always points toward θ = 0.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ],
+        [
+          { t: 'Total energy: ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'total' },
+          { t: ' = E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'k', color: '#0055cc' },
+          { t: ' + E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'p', color: '#c2410c' },
+          { t: ' stays constant without damping.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ]
+      ] : [
+        [
+          { t: 'Equilibrium (x = 0): ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'Spring unstretched; F', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 's' },
+          { t: ' = 0 and kinetic E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'k', color: '#0055cc' },
+          { t: ' peaks.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ],
+        [
+          { t: 'Amplitude (±A): ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'Max stretch/compression; E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'p', color: '#c2410c' },
+          { t: ' = ½kx', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sup: '2', color: '#0f172a' },
+          { t: ' peaks.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ],
+        [
+          { t: 'Hooke’s Law: ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'Restoring force F', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 's' },
+          { t: ' = −kx opposes displacement x.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ],
+        [
+          { t: 'Total energy: ', font: '700 35px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { t: 'E', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sub: 'total' },
+          { t: ' = ½mv', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sup: '2', color: '#0f172a' },
+          { t: ' + ½kx', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' },
+          { sup: '2', color: '#0f172a' },
+          { t: ' stays conserved.', font: '600 34px "Playfair Display", Georgia, serif', color: '#0f172a' }
+        ]
+      ];
+
+      let ky = 1070;
+      keywordRows.forEach((runs) => {
+        drawRichRuns(ctx, runs, colX, ky, {
+          font: '600 34px "Playfair Display", Georgia, serif',
+          color: '#0f172a',
+          subFont: '800 22px "Inter", sans-serif',
+          supFont: '800 22px "Inter", sans-serif',
+          subOffset: 8,
+          supOffset: -13
+        });
+        ky += 60;
+      });
+
+      // PREDICT Conceptual Check Section
+      ctx.fillStyle = '#0055cc';
+      ctx.font = '900 28px "Inter", sans-serif';
+      ctx.fillText('CONCEPT CHECK  ·  PREDICT', colX, 1390);
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '700 38px "Playfair Display", Georgia, serif';
+      if (isPend) {
+        ctx.fillText('You double the bob mass (2m) and release from angle θ₀.', colX, 1452);
+        ctx.fillText('What happens to the oscillation period T = 2π√(L/g)?', colX, 1502);
+      } else {
+        drawRichRuns(ctx, [
+          { t: 'At maximum spring compression (x = −A), where is all' }
+        ], colX, 1452, { font: '700 38px "Playfair Display", Georgia, serif', color: '#090b0e' });
+        drawRichRuns(ctx, [
+          { t: 'of the mechanical energy E' }, { sub: 'total' }, { t: ' stored?' }
+        ], colX, 1502, { font: '700 38px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 25px "Inter", sans-serif', subOffset: 9 });
+      }
+
+      const choiceRuns = isPend ? [
+        [{ t: 'The period doubles because the bob mass m is doubled' }],
+        [{ t: 'The period T stays unchanged (independent of mass m)' }],
+        [{ t: 'The period T is cut in half' }]
+      ] : [
+        [
+          { t: '100% in the Elastic Potential store (E' },
+          { sub: 'p', color: '#c2410c' },
+          { t: ' = ½kA' },
+          { sup: '2', color: '#090b0e' },
+          { t: ')' }
+        ],
+        [
+          { t: '100% in the Kinetic Energy store (E' },
+          { sub: 'k', color: '#0055cc' },
+          { t: ' = ½mv' },
+          { sup: '2', color: '#090b0e' },
+          { t: ')' }
+        ],
+        [{ t: 'Split equally 50% Kinetic and 50% Elastic potential' }]
+      ];
+
+      choiceRuns.forEach((runs, idx) => {
+        const rowY = 1585 + idx * 92;
+        ctx.strokeStyle = '#090b0e';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(colX, rowY - 34, 42, 42);
+
+        if (appState.selectedQuizOption === idx) {
+          ctx.fillStyle = '#0055cc';
+          ctx.fillRect(colX + 7, rowY - 27, 28, 28);
+        }
+
+        drawRichRuns(ctx, runs, colX + 66, rowY, {
+          font: '700 36px "Playfair Display", Georgia, serif',
+          color: '#090b0e',
+          subFont: '800 24px "Inter", sans-serif',
+          supFont: '800 23px "Inter", sans-serif',
+          subOffset: 9,
+          supOffset: -14
+        });
+      });
+
+      // Answer Printed Underneath the 3D Hinged Flap
+      const flapX = colX - 24;
+      const flapY = 1915;
+      const flapW = colW + 48;
+      const flapH = 400;
+
+      ctx.fillStyle = '#efe7d6';
+      ctx.fillRect(flapX, flapY, flapW, flapH);
+      ctx.save();
+      ctx.setLineDash([12, 8]);
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 4.5;
+      ctx.strokeRect(flapX, flapY, flapW, flapH);
+      ctx.restore();
+
+      ctx.fillStyle = '#0055cc';
+      ctx.font = '900 30px "Inter", sans-serif';
+      ctx.fillText('ANSWER & PHYSICS EXPLANATION', flapX + 44, flapY + 68);
+
+      if (isPend) {
+        ctx.fillStyle = '#090b0e';
+        ctx.font = '700 37px "Playfair Display", Georgia, serif';
+        ctx.fillText('It stays unchanged! A heavier bob holds twice the total', flapX + 44, flapY + 138);
+        drawRichRuns(ctx, [
+          { t: 'joules (E' }, { sub: 'p' }, { t: ' = mgh), but weight mg is also twice as large,' }
+        ], flapX + 44, flapY + 194, { font: '700 37px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 24px "Inter", sans-serif', subOffset: 9 });
+        ctx.fillText('so angular acceleration α = −(g/L)sinθ and period T stay identical.', flapX + 44, flapY + 250);
+      } else {
+        drawRichRuns(ctx, [
+          { t: '100% in the Elastic Potential store (E' }, { sub: 'p', color: '#c2410c' }, { t: ' = ½kA' }, { sup: '2', color: '#090b0e' }, { t: ')!' }
+        ], flapX + 44, flapY + 138, { font: '700 37px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 24px "Inter", sans-serif', supFont: '800 23px "Inter", sans-serif', subOffset: 9, supOffset: -14 });
+        drawRichRuns(ctx, [
+          { t: 'At x = −A, block speed v = 0 so kinetic energy E' }, { sub: 'k', color: '#0055cc' }, { t: ' = 0 J,' }
+        ], flapX + 44, flapY + 194, { font: '700 37px "Playfair Display", Georgia, serif', color: '#090b0e', subFont: '800 24px "Inter", sans-serif', subOffset: 9 });
+        ctx.fillText('while restoring force F_s = +kA accelerates it back toward x = 0.', flapX + 44, flapY + 250);
+      }
+
+      // Bottom-Left Challenge Badge & Page Number
+      ctx.save();
+      ctx.setLineDash([7, 6]);
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(245, 2075, 92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#c2410c';
+      ctx.font = '900 26px "Inter", sans-serif';
+      ctx.fillText('TRY THIS', 165, 2235);
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '700 29px "Playfair Display", Georgia, serif';
+      ctx.fillText('Use the bottom-left', 165, 2280);
+      ctx.fillText('Magnifying Glass', 165, 2318);
+      ctx.fillText('to inspect any part!', 165, 2356);
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '900 34px "Inter", sans-serif';
+      ctx.fillText(isPend ? '4' : '6', 195, 2495);
+
+      leftPageTexture.needsUpdate = true;
+    }
+
+    function renderRightPageEditorial() {
+      const ctx = rightCtx;
+      const W = rightPageCanvas.width;
+      const H = rightPageCanvas.height;
+
+      ctx.fillStyle = '#fffdf8';
+      ctx.fillRect(0, 0, W, H);
+
+      const spineGrad = ctx.createLinearGradient(0, 0, 160, 0);
+      spineGrad.addColorStop(0, 'rgba(9, 11, 14, 0.18)');
+      spineGrad.addColorStop(1, 'rgba(9, 11, 14, 0)');
+      ctx.fillStyle = spineGrad;
+      ctx.fillRect(0, 0, 160, H);
+
+      const isPend = appState.spread === 'pendulum';
+
+      if (isPend) {
+        // High-Contrast Protractor Markings on Page 5
+        ctx.save();
+        ctx.translate(W * 0.51, H * 0.54);
+        ctx.strokeStyle = 'rgba(9, 11, 14, 0.48)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([10, 10]);
+        ctx.beginPath();
+        ctx.arc(0, 0, 410, Math.PI * 0.22, Math.PI * 0.78);
+        ctx.stroke();
+
+        ctx.setLineDash([]);
+        for (let deg = -45; deg <= 45; deg += 15) {
+          const rad = (deg + 90) * Math.PI / 180;
+          const r1 = 385, r2 = deg === 0 ? 445 : 420;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(rad) * r1, Math.sin(rad) * r1);
+          ctx.lineTo(Math.cos(rad) * r2, Math.sin(rad) * r2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#090b0e';
+          ctx.font = '800 25px "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${deg}°`, Math.cos(rad) * (r2 + 34), Math.sin(rad) * (r2 + 34) + 8);
+        }
+        ctx.restore();
+      } else {
+        // High-Contrast Ruler & Equilibrium/Amplitude Ticks on Page 7
+        ctx.save();
+        ctx.strokeStyle = '#090b0e';
+        ctx.lineWidth = 4;
+        const centerX = W * 0.56;
+        const baseY = H * 0.67;
+        for (let i = -4; i <= 4; i++) {
+          const rx = centerX + i * 115;
+          ctx.beginPath();
+          ctx.moveTo(rx, baseY);
+          ctx.lineTo(rx, baseY + (i === 0 ? 48 : 28));
+          ctx.stroke();
+
+          if (i === 0 || Math.abs(i) === 3) {
+            ctx.fillStyle = i === 0 ? '#c2410c' : '#090b0e';
+            ctx.font = '900 28px "Inter", sans-serif';
+            ctx.textAlign = 'center';
+            const lbl = i === 0 ? 'x = 0 (Eq)' : (i < 0 ? '−A' : '+A');
+            ctx.fillText(lbl, rx, baseY + 84);
+          }
+        }
+        ctx.restore();
+      }
+
+      // Maximum-Contrast Figure Caption at Bottom-Left of Right Page
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'italic 700 35px "Playfair Display", Georgia, serif';
+      ctx.fillText(
+        isPend
+          ? 'Fig. 1  Simple pendulum with live force vectors (mg, T, F_t = −mg sinθ) & energy jars.'
+          : 'Fig. 2  Horizontal spring-mass SHM with Hooke’s force (F_s = −kx) & energy stores.',
+        195, 2280
+      );
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '700 40px "Playfair Display", Georgia, serif';
+      ctx.fillText(
+        isPend
+          ? 'Drag the bob to set angle θ, or toggle Forces to inspect vectors.'
+          : 'Drag the sliding mass block to stretch/compress the spring and release.',
+        195, 2348
+      );
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '900 34px "Inter", sans-serif';
+      ctx.fillText(isPend ? '5' : '7', W - 230, 2495);
+
+      rightPageTexture.needsUpdate = true;
+    }
+
+    const leftPageMesh = new THREE.Mesh(
+      createCurvedPageGeometry(true),
+      new THREE.MeshStandardMaterial({ map: leftPageTexture, roughness: 0.85, metalness: 0.0 })
+    );
+    leftPageMesh.position.set(-1.96, 0, 0.03);
+    leftPageMesh.receiveShadow = true;
+    leftPageMesh.name = 'leftPage';
+    bookGroup.add(leftPageMesh);
+
+    const rightPageMesh = new THREE.Mesh(
+      createCurvedPageGeometry(false),
+      new THREE.MeshStandardMaterial({ map: rightPageTexture, roughness: 0.85, metalness: 0.0 })
+    );
+    rightPageMesh.position.set(1.96, 0, 0.03);
+    rightPageMesh.receiveShadow = true;
+    rightPageMesh.name = 'rightPage';
+    bookGroup.add(rightPageMesh);
+
+    // =========================================================================
+    // 5. PHYSICAL 3D HINGED PAPER "LIFT THE FLAP" CARD ON LEFT PAGE
+    // =========================================================================
+    const flapCanvas = document.createElement('canvas');
+    flapCanvas.width = 1200;
+    flapCanvas.height = 360;
+    const flapCtx = flapCanvas.getContext('2d');
+
+    function drawFlapFrontTexture() {
+      const ctx = flapCtx;
+      ctx.fillStyle = '#fcfaf2';
+      ctx.fillRect(0, 0, 1200, 360);
+
+      ctx.strokeStyle = '#121417';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 1192, 352);
+
+      ctx.fillStyle = '#ea580c';
+      ctx.font = '800 32px "Inter", sans-serif';
+      ctx.fillText('WHY?', 54, 82);
+
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '700 62px "Playfair Display", Georgia, serif';
+      ctx.fillText('Lift the flap to see the answer', 54, 172);
+
+      ctx.fillStyle = '#1f2937';
+      ctx.font = 'italic 600 40px "Playfair Display", Georgia, serif';
+      ctx.fillText('...after you have made your prediction.', 54, 252);
+
+      ctx.fillStyle = '#0284c7';
+      ctx.font = '700 46px "Caveat", cursive';
+      ctx.fillText('click to lift', 945, 195);
+
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(990, 218);
+      ctx.lineTo(1075, 298);
+      ctx.moveTo(1038, 298);
+      ctx.lineTo(1075, 298);
+      ctx.lineTo(1075, 260);
+      ctx.stroke();
+    }
+    drawFlapFrontTexture();
+
+    const flapFrontTex = new THREE.CanvasTexture(flapCanvas);
+    flapFrontTex.anisotropy = 8;
+    flapFrontTex.encoding = THREE.sRGBEncoding;
+
+    const flapPivot = new THREE.Group();
+    flapPivot.position.set(-1.80, 0.325, 1.24);
+    flapPivot.rotation.z = -0.025;
+    bookGroup.add(flapPivot);
+
+    const flapW = 2.68;
+    const flapD = 0.78;
+    const flapGeo = new THREE.BoxGeometry(flapW, 0.015, flapD);
+    flapGeo.translate(0, 0.0075, flapD / 2);
+
+    const flapMaterials = [
+      new THREE.MeshStandardMaterial({ color: '#e6decb' }),
+      new THREE.MeshStandardMaterial({ color: '#e6decb' }),
+      new THREE.MeshStandardMaterial({ map: flapFrontTex, roughness: 0.82 }),
+      new THREE.MeshStandardMaterial({ color: '#f3ecde', roughness: 0.88 }),
+      new THREE.MeshStandardMaterial({ color: '#e6decb' }),
+      new THREE.MeshStandardMaterial({ color: '#e6decb' })
+    ];
+
+    const flapMesh = new THREE.Mesh(flapGeo, flapMaterials);
+    flapMesh.castShadow = true;
+    flapMesh.receiveShadow = true;
+    flapMesh.name = 'liftFlap';
+    addInkEdges(flapMesh, 30, 0.65);
+    flapPivot.add(flapMesh);
+
+    // =========================================================================
+    // 6. 3D POP-UP ENERGY STORE SHELF, SATURATED JARS & CURVED TRANSFER STREAM
+    // =========================================================================
+    const popUpRoot = new THREE.Group();
+    popUpRoot.position.set(1.96, 0.305, 0);
+    bookGroup.add(popUpRoot);
+
+    const paperWhiteMat = new THREE.MeshStandardMaterial({ color: '#fcfaf2', roughness: 0.84, side: THREE.DoubleSide });
+    const paperCoralMat = new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.84, side: THREE.DoubleSide });
+    const paperCreamMat = new THREE.MeshStandardMaterial({ color: '#f3e8d2', roughness: 0.86 });
+
+    const shelfGroup = new THREE.Group();
+    shelfGroup.position.set(0.05, 0, -1.25);
+    popUpRoot.add(shelfGroup);
+
+    const shelfW = 2.55;
+    const shelfH = 1.72;
+    const shelfD = 0.62;
+    const plankY = 0.96;
+
+    const leftWallMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, shelfH, shelfD),
+      [paperCoralMat, paperWhiteMat, paperWhiteMat, paperWhiteMat, paperWhiteMat, paperWhiteMat]
+    );
+    leftWallMesh.position.set(-shelfW / 2, shelfH / 2, 0);
+    leftWallMesh.castShadow = true;
+    leftWallMesh.receiveShadow = true;
+    addInkEdges(leftWallMesh);
+    shelfGroup.add(leftWallMesh);
+
+    const rightWallMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, shelfH, shelfD),
+      [paperWhiteMat, paperCoralMat, paperWhiteMat, paperWhiteMat, paperWhiteMat, paperWhiteMat]
+    );
+    rightWallMesh.position.set(shelfW / 2, shelfH / 2, 0);
+    rightWallMesh.castShadow = true;
+    rightWallMesh.receiveShadow = true;
+    addInkEdges(rightWallMesh);
+    shelfGroup.add(rightWallMesh);
+
+    const plankMesh = new THREE.Mesh(new THREE.BoxGeometry(shelfW, 0.045, shelfD), paperWhiteMat);
+    plankMesh.position.set(0, plankY, 0);
+    plankMesh.castShadow = true;
+    plankMesh.receiveShadow = true;
+    addInkEdges(plankMesh);
+    shelfGroup.add(plankMesh);
+
+    const lowerPlankMesh = new THREE.Mesh(new THREE.BoxGeometry(shelfW, 0.04, shelfD * 0.85), paperCreamMat);
+    lowerPlankMesh.position.set(0, 0.34, 0);
+    lowerPlankMesh.castShadow = true;
+    lowerPlankMesh.receiveShadow = true;
+    addInkEdges(lowerPlankMesh);
+    shelfGroup.add(lowerPlankMesh);
+
+    // Saturated Cobalt Blue & Vivid Tangerine Point Lights
+    const ekPointLight = new THREE.PointLight('#0077ff', 1.45, 2.8);
+    ekPointLight.position.set(-0.58, plankY + 0.35, 0.14);
+    shelfGroup.add(ekPointLight);
+
+    const epPointLight = new THREE.PointLight('#ff5500', 1.45, 2.8);
+    epPointLight.position.set(0.58, plankY + 0.35, 0.14);
+    shelfGroup.add(epPointLight);
+
+    function createEnergyJar(xOffset, liquidHex, meniscusHex, storeName, hitName) {
+      const group = new THREE.Group();
+      group.position.set(xOffset, plankY + 0.025, 0.02);
+      shelfGroup.add(group);
+
+      const jarR = 0.24;
+      const jarH = 0.68;
+
+      const glassGeo = new THREE.CylinderGeometry(jarR, jarR, jarH, 28, 1, true);
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.32,
+        roughness: 0.12,
+        metalness: 0.05,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+      glassMesh.position.y = jarH / 2;
+      group.add(glassMesh);
+
+      // Thick Bold Ink Structural Frame Around Glass Jar (Rims, Base & Vertical Profile)
+      const thickOutlineMat = new THREE.MeshBasicMaterial({ color: '#121417' });
+
+      const topRim = new THREE.Mesh(
+        new THREE.TorusGeometry(jarR, 0.024, 12, 36),
+        thickOutlineMat
+      );
+      topRim.rotation.x = Math.PI / 2;
+      topRim.position.y = jarH;
+      group.add(topRim);
+
+      const botRim = new THREE.Mesh(
+        new THREE.TorusGeometry(jarR, 0.026, 12, 36),
+        thickOutlineMat
+      );
+      botRim.rotation.x = Math.PI / 2;
+      botRim.position.y = 0.008;
+      group.add(botRim);
+
+      const midBand = new THREE.Mesh(
+        new THREE.TorusGeometry(jarR * 1.005, 0.012, 10, 36),
+        new THREE.MeshBasicMaterial({ color: '#121417', transparent: true, opacity: 0.62 })
+      );
+      midBand.rotation.x = Math.PI / 2;
+      midBand.position.y = jarH * 0.52;
+      group.add(midBand);
+
+      const sideStrutGeo = new THREE.CylinderGeometry(0.016, 0.016, jarH, 10);
+      [-jarR, jarR].forEach((sx) => {
+        const strut = new THREE.Mesh(sideStrutGeo, thickOutlineMat);
+        strut.position.set(sx, jarH / 2, 0.01);
+        group.add(strut);
+      });
+
+      // Invisible Solid Hit Proxy for Reliable Raycasting / Magnifying Glass Hover
+      const hitProxy = new THREE.Mesh(
+        new THREE.CylinderGeometry(jarR * 1.15, jarR * 1.15, jarH * 1.1, 16),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hitProxy.position.y = jarH / 2;
+      hitProxy.name = hitName;
+      group.add(hitProxy);
+
+      // Full Cross-Sectional Saturated Liquid Filling Inside the Glass Jar
+      const liqRadius = jarR * 0.965;
+      const liqGeo = new THREE.CylinderGeometry(liqRadius, liqRadius, 1.0, 28);
+      liqGeo.translate(0, 0.5, 0);
+      const liqMat = new THREE.MeshStandardMaterial({
+        color: liquidHex,
+        emissive: liquidHex,
+        emissiveIntensity: 0.96,
+        roughness: 0.16,
+        metalness: 0.04
+      });
+      const liqMesh = new THREE.Mesh(liqGeo, liqMat);
+      liqMesh.scale.y = 0.05;
+      group.add(liqMesh);
+
+      const menGeo = new THREE.CircleGeometry(liqRadius, 28);
+      menGeo.rotateX(-Math.PI / 2);
+      const menMat = new THREE.MeshBasicMaterial({ color: meniscusHex });
+      const menMesh = new THREE.Mesh(menGeo, menMat);
+      menMesh.position.y = 0.05;
+      group.add(menMesh);
+
+      // Crisp Graphic Rim Around Full Cross-Sectional Liquid Meniscus Surface
+      const menRim = new THREE.Mesh(
+        new THREE.TorusGeometry(liqRadius, 0.011, 8, 30),
+        thickOutlineMat
+      );
+      menRim.rotation.x = Math.PI / 2;
+      menMesh.add(menRim);
+
+      // Explicit High-Contrast Label Band Mounted Directly Across the Glass Jar Front
+      const bandCanvas = document.createElement('canvas');
+      bandCanvas.width = 512;
+      bandCanvas.height = 112;
+      const bandCtx = bandCanvas.getContext('2d');
+      const bandTex = new THREE.CanvasTexture(bandCanvas);
+      bandTex.encoding = THREE.sRGBEncoding;
+
+      const isKineticStore = hitName === 'kineticJar';
+      bandCtx.fillStyle = isKineticStore ? '#0077ff' : '#ff5500';
+      bandCtx.fillRect(0, 0, 512, 112);
+      bandCtx.strokeStyle = '#121417';
+      bandCtx.lineWidth = 10;
+      bandCtx.strokeRect(5, 5, 502, 102);
+
+      bandCtx.fillStyle = '#ffffff';
+      bandCtx.font = '900 38px "Inter", sans-serif';
+      bandCtx.textAlign = 'center';
+      bandCtx.textBaseline = 'middle';
+      bandCtx.fillText(isKineticStore ? 'KINETIC ENERGY' : 'POTENTIAL ENERGY', 256, 58);
+      bandTex.needsUpdate = true;
+
+      const jarBandMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.46, 0.105, 0.024),
+        [
+          thickOutlineMat, thickOutlineMat, thickOutlineMat, thickOutlineMat,
+          new THREE.MeshBasicMaterial({ map: bandTex }),
+          paperWhiteMat
+        ]
+      );
+      jarBandMesh.position.set(0, jarH * 0.44, jarR + 0.02);
+      jarBandMesh.name = hitName;
+      addInkEdges(jarBandMesh, 25, 1.0);
+      group.add(jarBandMesh);
+
+      // High-Contrast Front Joule Card with Explicit Store Name & Live Joules
+      const cardCanvas = document.createElement('canvas');
+      cardCanvas.width = 380;
+      cardCanvas.height = 228;
+      const cardCtx = cardCanvas.getContext('2d');
+      const cardTex = new THREE.CanvasTexture(cardCanvas);
+      cardTex.encoding = THREE.sRGBEncoding;
+
+      function updateCard(joulesVal, labelOverride) {
+        cardCtx.fillStyle = '#fffdf8';
+        cardCtx.fillRect(0, 0, 380, 228);
+        cardCtx.strokeStyle = '#090b0e';
+        cardCtx.lineWidth = 16;
+        cardCtx.strokeRect(8, 8, 364, 212);
+
+        cardCtx.fillStyle = isKineticStore ? '#0055cc' : '#c2410c';
+        cardCtx.font = '900 27px "Inter", sans-serif';
+        cardCtx.fillText(labelOverride || storeName, 22, 52);
+
+        // Draw Store Symbol with Proper Subscript (E_k or E_p)
+        drawRichRuns(cardCtx, [
+          { t: 'E', font: 'italic 700 40px "Playfair Display", Georgia, serif', color: '#090b0e' },
+          { sub: isKineticStore ? 'k' : 'p', color: isKineticStore ? '#0055cc' : '#c2410c' },
+          { t: ` = ${joulesVal.toFixed(1)} J`, font: '700 66px "Caveat", cursive', color: '#090b0e' }
+        ], 24, 152, {
+          font: '700 66px "Caveat", cursive',
+          color: '#090b0e',
+          subFont: '900 26px "Inter", sans-serif',
+          subOffset: 10
+        });
+        cardTex.needsUpdate = true;
+      }
+      updateCard(0);
+
+      const cardGeo = new THREE.BoxGeometry(0.52, 0.31, 0.022);
+      const cardMesh = new THREE.Mesh(cardGeo, [
+        thickOutlineMat, thickOutlineMat, thickOutlineMat, thickOutlineMat,
+        new THREE.MeshStandardMaterial({ map: cardTex, roughness: 0.82 }),
+        paperWhiteMat
+      ]);
+      cardMesh.position.set(0, -0.14, 0.28);
+      cardMesh.rotation.x = -0.18;
+      cardMesh.castShadow = true;
+      cardMesh.name = hitName;
+      addInkEdges(cardMesh, 25, 1.0);
+      group.add(cardMesh);
+
+      return { liqMesh, menMesh, jarH, updateCard, lastVal: -1, hitProxy, cardMesh, jarBandMesh };
+    }
+
+    const kineticJar = createEnergyJar(-0.58, '#0077ff', '#00c8ff', 'KINETIC ENERGY', 'kineticJar');
+    const potentialJar = createEnergyJar(0.58, '#ff5500', '#ff9500', 'POTENTIAL ENERGY', 'potentialJar');
+
+    // =========================================================================
+    // 7. CURVED ENERGY TRANSFER PATHWAY TUBE, GLOWING PULSES & 3D FORCE ARROWS
+    // =========================================================================
+    const transferCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.58, plankY + 0.72, 0.02),
+      new THREE.Vector3(-0.32, plankY + 1.12, 0.02),
+      new THREE.Vector3(0.0, plankY + 1.20, 0.02),
+      new THREE.Vector3(0.32, plankY + 1.12, 0.02),
+      new THREE.Vector3(0.58, plankY + 0.72, 0.02)
+    ]);
+
+    const tubeGeo = new THREE.TubeGeometry(transferCurve, 48, 0.026, 12, false);
+    const tubeMat = new THREE.MeshStandardMaterial({
+      color: '#6366f1',
+      emissive: '#3b82f6',
+      emissiveIntensity: 0.45,
+      roughness: 0.28,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.85
+    });
+    const transferTubeMesh = new THREE.Mesh(tubeGeo, tubeMat);
+    transferTubeMesh.name = 'transferTube';
+    addInkEdges(transferTubeMesh, 30, 0.75);
+    shelfGroup.add(transferTubeMesh);
+
+    const energyPulses = [];
+    for (let i = 0; i < 6; i++) {
+      const pMat = new THREE.MeshBasicMaterial({ color: 0x0088ff });
+      const pMesh = new THREE.Mesh(new THREE.SphereGeometry(0.036, 12, 12), pMat);
+      shelfGroup.add(pMesh);
+      energyPulses.push({ mesh: pMesh, mat: pMat, u: i / 6 });
+    }
+
+    function create3DForceArrow(hexColor) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: hexColor,
+        emissive: hexColor,
+        emissiveIntensity: 0.28,
+        roughness: 0.35
+      });
+
+      const shaftGeo = new THREE.CylinderGeometry(0.016, 0.016, 1.0, 10);
+      shaftGeo.translate(0, 0.5, 0);
+      const shaft = new THREE.Mesh(shaftGeo, mat);
+      addInkEdges(shaft, 35, 0.55);
+      group.add(shaft);
+
+      const headGeo = new THREE.ConeGeometry(0.046, 0.13, 14);
+      headGeo.translate(0, 0.065, 0);
+      const head = new THREE.Mesh(headGeo, mat);
+      addInkEdges(head, 35, 0.75);
+      group.add(head);
+
+      const tipAnchor = new THREE.Object3D();
+      group.add(tipAnchor);
+
+      function setVector(dirVec2D, length) {
+        if (length < 0.04 || !appState.showForces) {
+          group.visible = false;
+          return;
+        }
+        group.visible = true;
+        const clampedLen = THREE.MathUtils.clamp(length, 0.14, 0.92);
+        const angle = Math.atan2(-dirVec2D.x, dirVec2D.y);
+        group.rotation.z = angle;
+
+        const shaftLen = Math.max(0.03, clampedLen - 0.12);
+        shaft.scale.y = shaftLen;
+        head.position.y = shaftLen;
+        tipAnchor.position.y = clampedLen + 0.08;
+      }
+
+      return { group, setVector, tipAnchor };
+    }
+
+    // =========================================================================
+    // 8. 3D POP-UP OSCILLATOR #1: SIMPLE PENDULUM WITH LIVE FORCE VECTORS
+    // =========================================================================
+    const pendulumGroup = new THREE.Group();
+    pendulumGroup.position.set(0.05, 0, 0.48);
+    popUpRoot.add(pendulumGroup);
+
+    const standHeight = 1.48;
+    const standSpan = 0.85;
+    const legGeo = new THREE.BoxGeometry(0.08, standHeight, 0.04);
+
+    const leftLeg = new THREE.Mesh(legGeo, paperCreamMat);
+    leftLeg.position.set(-standSpan * 0.65, standHeight * 0.48, 0);
+    leftLeg.rotation.z = -0.22;
+    leftLeg.castShadow = true;
+    leftLeg.receiveShadow = true;
+    addInkEdges(leftLeg);
+    pendulumGroup.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(legGeo, paperWhiteMat);
+    rightLeg.position.set(standSpan * 0.65, standHeight * 0.48, 0);
+    rightLeg.rotation.z = 0.22;
+    rightLeg.castShadow = true;
+    rightLeg.receiveShadow = true;
+    addInkEdges(rightLeg);
+    pendulumGroup.add(rightLeg);
+
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.07, 0.14), paperWhiteMat);
+    topBar.position.set(0, standHeight - 0.04, 0);
+    topBar.castShadow = true;
+    addInkEdges(topBar);
+    pendulumGroup.add(topBar);
+
+    const pivotPin = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, 0.18, 16),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.3, metalness: 0.45 })
+    );
+    pivotPin.rotation.x = Math.PI / 2;
+    pivotPin.position.set(0, standHeight - 0.04, 0);
+    addInkEdges(pivotPin, 30, 0.8);
+    pendulumGroup.add(pivotPin);
+
+    const pendulumSwingPivot = new THREE.Group();
+    pendulumSwingPivot.position.set(0, standHeight - 0.04, 0.06);
+    pendulumGroup.add(pendulumSwingPivot);
+
+    // 3D Theta (θ) Angle Indicator Sector & Pivot Reference around Pendulum Hinge
+    const thetaSectorGroup = new THREE.Group();
+    thetaSectorGroup.position.set(0, standHeight - 0.04, 0.075);
+    pendulumGroup.add(thetaSectorGroup);
+
+    const thetaRefLine = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.008, 0.36, 8),
+      new THREE.MeshBasicMaterial({ color: '#121417' })
+    );
+    thetaRefLine.position.set(0, -0.18, 0);
+    thetaSectorGroup.add(thetaRefLine);
+
+    let thetaArcMesh = null;
+    const thetaArcMat = new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.72
+    });
+    const thetaAnchor = new THREE.Object3D();
+    thetaAnchor.position.set(0.28, -0.22, 0.04);
+    thetaSectorGroup.add(thetaAnchor);
+
+    function rebuildThetaArc(thetaRad) {
+      if (thetaArcMesh) {
+        thetaSectorGroup.remove(thetaArcMesh);
+        thetaArcMesh.geometry.dispose();
+        thetaArcMesh = null;
+      }
+      if (Math.abs(thetaRad) < 0.015) return;
+      const arcR = 0.28;
+      // In Three.js CircleGeometry in XY plane: 0 rad is +X, -PI/2 is -Y (downward equilibrium)
+      const startAngle = -Math.PI / 2;
+      const endAngle = -Math.PI / 2 + thetaRad;
+      const clockwise = thetaRad < 0;
+      const shape = new THREE.Shape();
+      shape.moveTo(0, 0);
+      shape.absarc(0, 0, arcR, startAngle, endAngle, clockwise);
+      shape.lineTo(0, 0);
+      const geo = new THREE.ShapeGeometry(shape, 24);
+      thetaArcMesh = new THREE.Mesh(geo, thetaArcMat);
+      thetaSectorGroup.add(thetaArcMesh);
+    }
+
+    const rodGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.0, 10);
+    rodGeo.translate(0, -0.5, 0);
+    const pendulumRodMesh = new THREE.Mesh(rodGeo, new THREE.MeshBasicMaterial({ color: '#121417' }));
+    pendulumSwingPivot.add(pendulumRodMesh);
+
+    const bobGeo = new THREE.SphereGeometry(0.16, 28, 28);
+    const pendulumBobMesh = new THREE.Mesh(
+      bobGeo,
+      new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.52, metalness: 0.08 })
+    );
+    pendulumBobMesh.castShadow = true;
+    pendulumBobMesh.receiveShadow = true;
+    pendulumBobMesh.name = 'pendulumBob';
+    const bobRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.161, 0.007, 8, 32),
+      new THREE.MeshBasicMaterial({ color: '#121417' })
+    );
+    pendulumBobMesh.add(bobRing);
+    pendulumSwingPivot.add(pendulumBobMesh);
+
+    // 3D Force Vectors Anchored at the Pendulum Bob's World Position
+    const pendForceOrigin = new THREE.Group();
+    pendForceOrigin.position.z = 0.08;
+    pendulumGroup.add(pendForceOrigin);
+
+    const arrowWeight = create3DForceArrow('#dc2626');    // mg (downward crimson)
+    const arrowTension = create3DForceArrow('#059669');   // T (along string emerald)
+    const arrowRestoring = create3DForceArrow('#7c3aed'); // -mg sin(theta) (tangential violet)
+    pendForceOrigin.add(arrowWeight.group);
+    pendForceOrigin.add(arrowTension.group);
+    pendForceOrigin.add(arrowRestoring.group);
+
+    // =========================================================================
+    // 9. 3D POP-UP OSCILLATOR #2: SPRING-MASS SYSTEM (PAGES 6–7)
+    // =========================================================================
+    const springGroup = new THREE.Group();
+    springGroup.position.set(0.05, 0, 0.58);
+    springGroup.visible = false;
+    popUpRoot.add(springGroup);
+
+    const trackBase = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.08, 0.58), paperCreamMat);
+    trackBase.position.set(0, 0.04, 0);
+    trackBase.castShadow = true;
+    trackBase.receiveShadow = true;
+    addInkEdges(trackBase);
+    springGroup.add(trackBase);
+
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.64, 0.56), paperWhiteMat);
+    backWall.position.set(-1.32, 0.36, 0);
+    backWall.castShadow = true;
+    backWall.receiveShadow = true;
+    addInkEdges(backWall);
+    springGroup.add(backWall);
+
+    const eqMarker = new THREE.Mesh(
+      new THREE.BoxGeometry(0.024, 0.086, 0.60),
+      new THREE.MeshBasicMaterial({ color: '#ea580c' })
+    );
+    eqMarker.position.set(0.18, 0.043, 0);
+    springGroup.add(eqMarker);
+
+    const springMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.55 });
+    let springCoilMesh = null;
+
+    function rebuildSpringCoilGeometry(startX, endX) {
+      const pts = [];
+      const coils = 13;
+      const samples = 130;
+      const radius = 0.11;
+      const centerY = 0.28;
+
+      for (let i = 0; i <= samples; i++) {
+        const t = i / samples;
+        const x = startX + (endX - startX) * t;
+        const env = (t < 0.06 || t > 0.94) ? 0 : 1;
+        const angle = t * coils * Math.PI * 2;
+        const y = centerY + Math.sin(angle) * radius * env;
+        const z = Math.cos(angle) * radius * env;
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      const newGeo = new THREE.TubeGeometry(curve, 110, 0.016, 7, false);
+
+      if (!springCoilMesh) {
+        springCoilMesh = new THREE.Mesh(newGeo, springMat);
+        springCoilMesh.castShadow = true;
+        springCoilMesh.name = 'springCoil';
+        springGroup.add(springCoilMesh);
+      } else {
+        springCoilMesh.geometry.dispose();
+        springCoilMesh.geometry = newGeo;
+      }
+    }
+    rebuildSpringCoilGeometry(-1.26, 0.0);
+
+    // Saturated Warm Amber-Cream Sliding Mass Block
+    const blockMatWarm = new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.65 });
+    const blockGeo = new THREE.BoxGeometry(0.42, 0.38, 0.38);
+    const springMassMesh = new THREE.Mesh(blockGeo, [
+      blockMatWarm, blockMatWarm, paperWhiteMat, paperWhiteMat, blockMatWarm, blockMatWarm
+    ]);
+    springMassMesh.position.set(0.18, 0.27, 0);
+    springMassMesh.castShadow = true;
+    springMassMesh.receiveShadow = true;
+    springMassMesh.name = 'springMass';
+    addInkEdges(springMassMesh);
+    springGroup.add(springMassMesh);
+
+    // 3D Force Vectors on Spring-Mass Block (Hooke's Force -kx & Velocity v)
+    const springForceOrigin = new THREE.Group();
+    springForceOrigin.position.set(0.18, 0.30, 0.22);
+    springGroup.add(springForceOrigin);
+
+    const arrowHooke = create3DForceArrow('#dc2626');    // F_s = -kx
+    const arrowSpringVel = create3DForceArrow('#0284c7'); // Velocity v
+    springForceOrigin.add(arrowHooke.group);
+    springForceOrigin.add(arrowSpringVel.group);
+
+    // =========================================================================
+    // 10. UI CONTROLS, PAGE FLIP ANIMATION & MAGNIFYING GLASS INSPECTOR
+    // =========================================================================
+    function setSpread(spreadName) {
+      if (appState.spread !== spreadName) {
+        appState.pageFlipProgress = 1.0; // triggers slower ~1.5s 3D page turn animation
+      }
+      appState.spread = spreadName;
+      appState.flapOpen = false;
+      appState.selectedQuizOption = -1;
+
+      document.getElementById('btnPrevPage').classList.toggle('active', spreadName === 'pendulum');
+      document.getElementById('btnNextPage').classList.toggle('active', spreadName === 'spring');
+
+      pendulumGroup.visible = (spreadName === 'pendulum');
+      springGroup.visible = (spreadName === 'spring');
+
+      // Update Jar Labels for Potential Energy Type
+      kineticJar.lastVal = -1;
+      potentialJar.lastVal = -1;
+
+      const p1 = document.getElementById('param1Slider');
+      const p2 = document.getElementById('param2Slider');
+      const p3 = document.getElementById('param3Slider');
+
+      if (spreadName === 'pendulum') {
+        document.getElementById('drawerTitle').textContent = 'Pendulum Apparatus Parameters';
+        document.getElementById('param1Label').textContent = 'String Length (L)';
+        p1.min = 0.5; p1.max = 1.8; p1.step = 0.05; p1.value = appState.pendulum.L;
+
+        document.getElementById('param2Label').textContent = 'Bob Mass (m)';
+        p2.min = 0.5; p2.max = 4.0; p2.step = 0.1; p2.value = appState.pendulum.m;
+
+        document.getElementById('param3Label').textContent = 'Gravitational Field (g)';
+        p3.min = 2.0; p3.max = 20.0; p3.step = 0.1; p3.value = appState.pendulum.g;
+      } else {
+        document.getElementById('drawerTitle').textContent = 'Spring-Mass Apparatus Parameters';
+        document.getElementById('param1Label').textContent = 'Spring Constant (k)';
+        p1.min = 10.0; p1.max = 60.0; p1.step = 1.0; p1.value = appState.spring.k;
+
+        document.getElementById('param2Label').textContent = 'Block Mass (m)';
+        p2.min = 0.5; p2.max = 4.0; p2.step = 0.1; p2.value = appState.spring.m;
+
+        document.getElementById('param3Label').textContent = 'Initial Pull / Stretch (x₀)';
+        p3.min = 0.1; p3.max = 0.65; p3.step = 0.01; p3.value = Math.abs(appState.spring.x) || 0.46;
+      }
+
+      syncParamLabels();
+      renderLeftPageEditorial();
+      renderRightPageEditorial();
+    }
+
+    function syncParamLabels() {
+      const p1 = parseFloat(document.getElementById('param1Slider').value);
+      const p2 = parseFloat(document.getElementById('param2Slider').value);
+      const p3 = parseFloat(document.getElementById('param3Slider').value);
+
+      if (appState.spread === 'pendulum') {
+        appState.pendulum.L = p1;
+        appState.pendulum.m = p2;
+        appState.pendulum.g = p3;
+        document.getElementById('param1Val').textContent = `${p1.toFixed(2)} m`;
+        document.getElementById('param2Val').textContent = `${p2.toFixed(2)} kg`;
+        document.getElementById('param3Val').textContent = `${p3.toFixed(2)} m/s²`;
+      } else {
+        appState.spring.k = p1;
+        appState.spring.m = p2;
+        document.getElementById('param1Val').textContent = `${p1.toFixed(0)} N/m`;
+        document.getElementById('param2Val').textContent = `${p2.toFixed(2)} kg`;
+        document.getElementById('param3Val').textContent = `${p3.toFixed(2)} m`;
+      }
+      renderLeftPageEditorial();
+    }
+
+    document.getElementById('param1Slider').addEventListener('input', syncParamLabels);
+    document.getElementById('param2Slider').addEventListener('input', syncParamLabels);
+    document.getElementById('param3Slider').addEventListener('input', (e) => {
+      syncParamLabels();
+      if (appState.spread === 'spring') {
+        appState.spring.x = parseFloat(e.target.value);
+        appState.spring.v = 0;
+      }
+    });
+
+    document.getElementById('chkDamping').addEventListener('change', (e) => {
+      appState.damping = e.target.checked;
+    });
+    document.getElementById('chkSlowMo').addEventListener('change', (e) => {
+      appState.slowMo = e.target.checked;
+    });
+
+    function toggleForces() {
+      appState.showForces = !appState.showForces;
+      document.getElementById('btnForces').classList.toggle('active', appState.showForces);
+    }
+
+    function togglePlayPause() {
+      appState.isPlaying = !appState.isPlaying;
+      document.getElementById('playIcon').textContent = appState.isPlaying ? '❚❚' : '▶';
+      document.getElementById('playLabel').textContent = appState.isPlaying ? 'Pause' : 'Play';
+    }
+
+    function setParamsDrawerOpen(open) {
+      const drawer = document.getElementById('paramsDrawer');
+      const btn = document.getElementById('btnParams');
+      drawer.classList.toggle('hidden-drawer', !open);
+      btn.classList.toggle('active', open);
+    }
+
+    function toggleParamsDrawer() {
+      const drawer = document.getElementById('paramsDrawer');
+      const isCurrentlyHidden = drawer.classList.contains('hidden-drawer');
+      setParamsDrawerOpen(isCurrentlyHidden);
+    }
+
+    function closeParamsDrawer(event) {
+      if (event) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      setParamsDrawerOpen(false);
+    }
+
+    function resetCameraView() {
+      camera.position.copy(DEFAULT_CAM_POS);
+      controls.target.copy(DEFAULT_CAM_TARGET);
+      controls.update();
+    }
+
+    // Toggle Bottom-Left Optical Magnifying Glass
+    const magnifierOverlay = document.getElementById('magnifierOverlay');
+    const loupeCard = document.getElementById('loupeCard');
+
+    function toggleMagnifier() {
+      appState.magnifierActive = !appState.magnifierActive;
+      document.getElementById('btnMagnifier').classList.toggle('active', appState.magnifierActive);
+      container.classList.toggle('magnifier-active', appState.magnifierActive);
+      magnifierOverlay.style.display = appState.magnifierActive ? 'block' : 'none';
+    }
+
+    function updateMagnifierContent(hit) {
+      const kickerEl = document.getElementById('loupeKicker');
+      const formulaEl = document.getElementById('loupeFormula');
+      const titleEl = document.getElementById('loupeTitle');
+      const bodyEl = document.getElementById('loupeBody');
+      const telemEl = document.getElementById('loupeTelemetry');
+
+      const isPend = appState.spread === 'pendulum';
+      const Etot = appState.energy.Ek + appState.energy.Ep;
+
+      if (!hit) {
+        kickerEl.textContent = 'MAGNIFYING GLASS';
+        formulaEl.innerHTML = isPend ? 'T = 2π√(L/g)' : 'T = 2π√(m/k)';
+        titleEl.textContent = 'Place loupe over any element';
+        bodyEl.innerHTML = 'Hover over the Kinetic (E<sub>k</sub>) or Potential (E<sub>p</sub>) energy jars, the glowing transfer tube, the pendulum bob &amp; force vectors, the spring-mass block, or any paragraph on the page.';
+        telemEl.innerHTML = `Total Mechanical Energy: E<sub>total</sub> = ${Etot.toFixed(2)} J`;
+        return;
+      }
+
+      const name = hit.object.name;
+
+      if (name === 'kineticJar') {
+        kickerEl.textContent = 'ENERGY STORE · KINETIC';
+        formulaEl.innerHTML = 'E<sub>k</sub> = ½mv<sup>2</sup>';
+        titleEl.innerHTML = 'Kinetic Energy Store (E<sub>k</sub>)';
+        bodyEl.innerHTML = 'Measures energy of motion. It reaches 100% of the system’s energy at equilibrium (θ = 0 or x = 0) where speed v is fastest, and drops to 0 J at turning points.';
+        telemEl.innerHTML = `Live E<sub>k</sub> = ${appState.energy.Ek.toFixed(2)} J  (${((appState.energy.Ek / Math.max(Etot, 0.01)) * 100).toFixed(0)}%)`;
+      } else if (name === 'potentialJar') {
+        kickerEl.textContent = isPend ? 'ENERGY STORE · GRAVITATIONAL' : 'ENERGY STORE · ELASTIC';
+        formulaEl.innerHTML = isPend ? 'E<sub>p</sub> = mgh' : 'E<sub>p</sub> = ½kx<sup>2</sup>';
+        titleEl.innerHTML = isPend ? 'Gravitational Potential Store (E<sub>p</sub>)' : 'Elastic Potential Store (E<sub>p</sub>)';
+        bodyEl.innerHTML = isPend
+          ? 'Stores energy due to vertical height h = L(1 − cosθ) above the lowest point. Peaks at the left and right turning angles (±θ<sub>0</sub>).'
+          : 'Stores energy in the stretched or compressed coils of the spring. Peaks at maximum displacement x = ±A where velocity v = 0.';
+        telemEl.innerHTML = `Live E<sub>p</sub> = ${appState.energy.Ep.toFixed(2)} J  (${((appState.energy.Ep / Math.max(Etot, 0.01)) * 100).toFixed(0)}%)`;
+      } else if (name === 'transferTube') {
+        kickerEl.textContent = 'ENERGY PATHWAY · WORK';
+        formulaEl.innerHTML = 'ΔE<sub>k</sub> + ΔE<sub>p</sub> = 0';
+        titleEl.innerHTML = 'Mechanical Work Transfer Pathway';
+        bodyEl.innerHTML = 'Energy shifts continuously between stores. As the oscillator accelerates toward equilibrium, potential joules (E<sub>p</sub>) flow into the kinetic jar (E<sub>k</sub>); as it slows down, they flow back.';
+        const dirText = appState.energy.flowDir > 0 ? 'E<sub>p</sub> → E<sub>k</sub> (Accelerating)' : (appState.energy.flowDir < 0 ? 'E<sub>k</sub> → E<sub>p</sub> (Slowing)' : 'Turning / Equilibrium');
+        telemEl.innerHTML = `Flow: ${dirText} · E<sub>total</sub> = ${Etot.toFixed(2)} J`;
+      } else if (name === 'pendulumBob') {
+        const deg = (appState.pendulum.theta * 180 / Math.PI).toFixed(1);
+        const Ft = (-appState.pendulum.m * appState.pendulum.g * Math.sin(appState.pendulum.theta)).toFixed(2);
+        kickerEl.textContent = 'SIMPLE PENDULUM · BOB & FORCES';
+        formulaEl.innerHTML = 'F<sub>t</sub> = −mg sinθ';
+        titleEl.innerHTML = 'Pendulum Bob &amp; Restoring Force';
+        bodyEl.innerHTML = 'Three forces act on the bob: downward weight (mg), inward string tension (T), and tangential restoring force (F<sub>t</sub> = −mg sinθ) pulling toward θ = 0°. Drag the bob to set angle θ.';
+        telemEl.innerHTML = `Angle θ = ${deg}° · Restoring F<sub>t</sub> = ${Ft} N`;
+      } else if (name === 'springMass' || name === 'springCoil') {
+        const Fs = (-appState.spring.k * appState.spring.x).toFixed(2);
+        kickerEl.textContent = 'SPRING-MASS · HOOKE’S LAW';
+        formulaEl.innerHTML = 'F<sub>s</sub> = −kx';
+        titleEl.innerHTML = 'Coiled Spring &amp; Sliding Mass Block';
+        bodyEl.innerHTML = 'Hooke’s Law states that restoring force F<sub>s</sub> = −kx is proportional to displacement x and opposite in sign, driving Simple Harmonic Motion with ω = √(k/m).';
+        telemEl.innerHTML = `Disp x = ${appState.spring.x.toFixed(2)} m · Force F<sub>s</sub> = ${Fs} N`;
+      } else if (name === 'liftFlap') {
+        kickerEl.textContent = 'INTERACTIVE POP-UP FLAP';
+        formulaEl.innerHTML = 'Click to Flip';
+        titleEl.innerHTML = 'Concept Check Answer Flap';
+        bodyEl.innerHTML = 'Make your prediction on the three checkboxes above, then click this hinged paper flap to lift it open and read the full explanation underneath.';
+        telemEl.innerHTML = appState.flapOpen ? 'Status: Flap Open (Answer Revealed)' : 'Status: Flap Closed (Click to Lift)';
+      } else if (name === 'leftPage' && hit.uv) {
+        const v = 1 - hit.uv.y;
+        if (v < 0.27) {
+          kickerEl.textContent = isPend ? 'LESSON 1 · OVERVIEW' : 'LESSON 2 · OVERVIEW';
+          formulaEl.innerHTML = isPend ? 'T = 2π√(L/g)' : 'T = 2π√(m/k)';
+          titleEl.innerHTML = isPend ? 'Simple Harmonic Motion of a Pendulum' : 'Simple Harmonic Motion of a Spring';
+          bodyEl.innerHTML = isPend
+            ? 'For small angles θ, angular frequency is ω = √(g/L) and period T = 2π√(L/g), independent of bob mass m.'
+            : 'Because Hooke’s force F<sub>s</sub> = −kx is linear, the mass oscillates with ω = √(k/m) and period T = 2π√(m/k).';
+          telemEl.innerHTML = `Period T = ${(isPend ? 2 * Math.PI * Math.sqrt(appState.pendulum.L / appState.pendulum.g) : 2 * Math.PI * Math.sqrt(appState.spring.m / appState.spring.k)).toFixed(2)} s`;
+        } else if (v < 0.54) {
+          kickerEl.textContent = 'GOVERNING EQUATIONS &amp; TERMS';
+          formulaEl.innerHTML = 'E<sub>total</sub> = E<sub>k</sub> + E<sub>p</sub>';
+          titleEl.innerHTML = 'Conservation of Mechanical Energy';
+          bodyEl.innerHTML = 'At equilibrium, potential energy E<sub>p</sub> is minimum and kinetic energy E<sub>k</sub> is maximum; at turning points, E<sub>k</sub> = 0 and E<sub>p</sub> = E<sub>total</sub>.';
+          telemEl.innerHTML = `Conserved E<sub>total</sub> = ${Etot.toFixed(2)} J`;
+        } else {
+          kickerEl.textContent = 'PREDICT &amp; CHECK';
+          formulaEl.innerHTML = 'Interactive Quiz';
+          titleEl.innerHTML = 'Conceptual Prediction Check';
+          bodyEl.innerHTML = 'Choose an answer box on the page, then click the "Lift the flap" card below to verify your prediction.';
+          telemEl.innerHTML = appState.selectedQuizOption >= 0 ? `Selected Option #${appState.selectedQuizOption + 1}` : 'No option selected yet';
+        }
+      } else {
+        kickerEl.textContent = isPend ? 'PAGE 5 · APPARATUS STAGE' : 'PAGE 7 · APPARATUS STAGE';
+        formulaEl.innerHTML = isPend ? 'Angle θ Scale' : 'Position x Scale';
+        titleEl.innerHTML = isPend ? 'Angular Displacement Scale (θ)' : 'Linear Displacement Track (−A to +A)';
+        bodyEl.innerHTML = isPend
+          ? 'Protractor ticks mark angular displacement θ from the vertical equilibrium axis (θ = 0°).'
+          : 'Ruler ticks mark horizontal displacement x from equilibrium (x = 0) out to turning amplitudes −A and +A.';
+        telemEl.innerHTML = `Total Energy: E<sub>total</sub> = ${Etot.toFixed(2)} J`;
+      }
+    }
+
+    // =========================================================================
+    // 11. 3D RAYCAST INTERACTION: DRAG BOB/BLOCK, CLICK FLAP, MAGNIFIER, ORBIT
+    // =========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+    const dragPlane = new THREE.Plane();
+    const intersectPt = new THREE.Vector3();
+
+    function updateNDC(clientX, clientY) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function performRaycast(clientX, clientY) {
+      updateNDC(clientX, clientY);
+      raycaster.setFromCamera(pointerNDC, camera);
+
+      const targets = [
+        kineticJar.hitProxy,
+        kineticJar.cardMesh,
+        kineticJar.jarBandMesh,
+        potentialJar.hitProxy,
+        potentialJar.cardMesh,
+        potentialJar.jarBandMesh,
+        transferTubeMesh,
+        flapMesh,
+        leftPageMesh,
+        rightPageMesh
+      ];
+
+      if (appState.spread === 'pendulum') {
+        targets.unshift(pendulumBobMesh);
+      } else {
+        targets.unshift(springMassMesh, springCoilMesh);
+      }
+
+      const hits = raycaster.intersectObjects(targets, false);
+      return hits.length > 0 ? hits[0] : null;
+    }
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      appState.interaction.pointerDownPos.set(e.clientX, e.clientY);
+      appState.interaction.hasMoved = false;
+
+      const hit = performRaycast(e.clientX, e.clientY);
+      if (hit && (hit.object === pendulumBobMesh || hit.object === springMassMesh)) {
+        appState.interaction.draggingObj = hit.object.name;
+        controls.enabled = false;
+        container.classList.add('grabbing');
+
+        if (hit.object === pendulumBobMesh) {
+          appState.pendulum.omega = 0;
+          const worldPivot = new THREE.Vector3();
+          pendulumSwingPivot.getWorldPosition(worldPivot);
+          dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 0, 1), worldPivot);
+        } else {
+          appState.spring.v = 0;
+          const worldMass = new THREE.Vector3();
+          springMassMesh.getWorldPosition(worldMass);
+          dragPlane.setFromNormalAndCoplanarPoint(new THREE.Vector3(0, 1, 0), worldMass);
+        }
+      } else {
+        controls.enabled = true;
+        container.classList.add('grabbing');
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (appState.interaction.pointerDownPos.distanceTo(new THREE.Vector2(e.clientX, e.clientY)) > 4) {
+        appState.interaction.hasMoved = true;
+      }
+
+      // Position Optical Magnifying Glass Loupe + 2D Reader Card if Active
+      if (appState.magnifierActive) {
+        magnifierOverlay.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+        loupeCard.classList.toggle('flip-left', e.clientX > window.innerWidth - 390);
+        loupeCard.classList.toggle('flip-up', e.clientY > window.innerHeight - 230);
+      }
+
+      if (appState.interaction.draggingObj) {
+        updateNDC(e.clientX, e.clientY);
+        raycaster.setFromCamera(pointerNDC, camera);
+
+        if (raycaster.ray.intersectPlane(dragPlane, intersectPt)) {
+          if (appState.interaction.draggingObj === 'pendulumBob') {
+            const worldPivot = new THREE.Vector3();
+            pendulumSwingPivot.getWorldPosition(worldPivot);
+            const dx = intersectPt.x - worldPivot.x;
+            const dy = intersectPt.y - worldPivot.y;
+            const angle = Math.atan2(dx, -dy);
+            appState.pendulum.theta = THREE.MathUtils.clamp(angle, -1.25, 1.25);
+            appState.pendulum.omega = 0;
+          } else if (appState.interaction.draggingObj === 'springMass') {
+            const localPt = springGroup.worldToLocal(intersectPt.clone());
+            appState.spring.x = THREE.MathUtils.clamp(localPt.x - 0.18, -0.68, 0.68);
+            appState.spring.v = 0;
+            document.getElementById('param3Slider').value = Math.abs(appState.spring.x).toFixed(2);
+            syncParamLabels();
+          }
+        }
+        return;
+      }
+
+      const hit = performRaycast(e.clientX, e.clientY);
+      if (appState.magnifierActive) {
+        updateMagnifierContent(hit);
+      }
+
+      const isInteractive = hit && (
+        hit.object === pendulumBobMesh ||
+        hit.object === springMassMesh ||
+        hit.object === flapMesh
+      );
+      container.classList.toggle('hover-interactive', !!isInteractive && !appState.magnifierActive);
+    });
+
+    window.addEventListener('pointerup', (e) => {
+      const wasClick = !appState.interaction.hasMoved && !appState.interaction.draggingObj;
+
+      if (wasClick) {
+        const hit = performRaycast(e.clientX, e.clientY);
+        if (hit) {
+          if (hit.object === flapMesh) {
+            appState.flapOpen = !appState.flapOpen;
+          } else if (hit.object === leftPageMesh && hit.uv) {
+            const u = hit.uv.x;
+            const v = 1 - hit.uv.y;
+
+            leftPageHotspots.checkboxes.forEach((box) => {
+              if (u >= box.uMin && u <= box.uMax && v >= box.vMin && v <= box.vMax) {
+                appState.selectedQuizOption = box.idx;
+                renderLeftPageEditorial();
+              }
+            });
+
+            if (appState.flapOpen && u >= 0.18 && u <= 0.88 && v >= 0.74 && v <= 0.91) {
+              appState.flapOpen = false;
+            }
+          }
+        }
+      }
+
+      appState.interaction.draggingObj = null;
+      controls.enabled = true;
+      container.classList.remove('grabbing');
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 12. RK4 PHYSICS, 3D FORCE VECTORS & FLOATING LABEL PROJECTION
+    // =========================================================================
+    const tagForce1 = document.getElementById('tagForce1');
+    const tagForce2 = document.getElementById('tagForce2');
+    const tagForce3 = document.getElementById('tagForce3');
+    const tagTheta = document.getElementById('tagTheta');
+    const projVec = new THREE.Vector3();
+
+    function projectAnchorToBadge(anchorObj, badgeEl, text, isVisible) {
+      if (!isVisible || !appState.showForces) {
+        badgeEl.style.display = 'none';
+        return;
+      }
+      anchorObj.getWorldPosition(projVec);
+      projVec.project(camera);
+      if (projVec.z > 1) {
+        badgeEl.style.display = 'none';
+        return;
+      }
+      const sx = (projVec.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
+      badgeEl.style.display = 'block';
+      badgeEl.textContent = text;
+      badgeEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
+    }
+
+    function stepPhysics(dt) {
+      const subSteps = 4;
+      const h = dt / subSteps;
+
+      if (appState.spread === 'pendulum') {
+        if (appState.interaction.draggingObj === 'pendulumBob') return;
+        const p = appState.pendulum;
+        const gamma = appState.damping ? 0.18 : 0.0;
+        const acc = (th, om) => -(p.g / p.L) * Math.sin(th) - gamma * om;
+
+        for (let i = 0; i < subSteps; i++) {
+          const k1_th = p.omega;
+          const k1_om = acc(p.theta, p.omega);
+          const k2_th = p.omega + 0.5 * h * k1_om;
+          const k2_om = acc(p.theta + 0.5 * h * k1_th, k2_th);
+          const k3_th = p.omega + 0.5 * h * k2_om;
+          const k3_om = acc(p.theta + 0.5 * h * k2_th, k3_th);
+          const k4_th = p.omega + h * k3_om;
+          const k4_om = acc(p.theta + h * k3_th, k4_th);
+
+          p.theta += (h / 6) * (k1_th + 2 * k2_th + 2 * k3_th + k4_th);
+          p.omega += (h / 6) * (k1_om + 2 * k2_om + 2 * k3_om + k4_om);
+        }
+      } else {
+        if (appState.interaction.draggingObj === 'springMass') return;
+        const s = appState.spring;
+        const gamma = appState.damping ? 0.25 : 0.0;
+        const acc = (x, v) => -(s.k / s.m) * x - gamma * v;
+
+        for (let i = 0; i < subSteps; i++) {
+          const k1_x = s.v;
+          const k1_v = acc(s.x, s.v);
+          const k2_x = s.v + 0.5 * h * k1_v;
+          const k2_v = acc(s.x + 0.5 * h * k1_x, k2_x);
+          const k3_x = s.v + 0.5 * h * k2_v;
+          const k3_v = acc(s.x + 0.5 * h * k2_x, k3_x);
+          const k4_x = s.v + h * k3_v;
+          const k4_v = acc(s.x + h * k3_x, k4_x);
+
+          s.x += (h / 6) * (k1_x + 2 * k2_x + 2 * k3_x + k4_x);
+          s.v += (h / 6) * (k1_v + 2 * k2_v + 2 * k3_v + k4_v);
+        }
+      }
+    }
+
+    function updateVisuals(dt) {
+      const prevEk = appState.energy.Ek;
+
+      // Smooth, deliberate ~1.5s Physical Page-Turn Animation when switching spreads
+      if (appState.pageFlipProgress > 0) {
+        appState.pageFlipProgress = Math.max(0, appState.pageFlipProgress - dt * 0.67);
+        turningSheetPivot.visible = appState.pageFlipProgress > 0.005;
+        const t = 1 - appState.pageFlipProgress;
+        const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        turningSheetPivot.rotation.z = appState.spread === 'spring'
+          ? eased * Math.PI
+          : (1 - eased) * Math.PI;
+        turningSheetPivot.position.y = 0.23 + Math.sin(eased * Math.PI) * 0.22;
+      } else {
+        turningSheetPivot.visible = false;
+        turningSheetPivot.position.y = 0.23;
+      }
+
+      if (appState.spread === 'pendulum') {
+        const p = appState.pendulum;
+        const visL = 0.62 + (p.L - 0.5) * 0.42;
+        pendulumRodMesh.scale.y = visL;
+        pendulumBobMesh.position.y = -visL;
+        const bobScale = 0.85 + p.m * 0.12;
+        pendulumBobMesh.scale.setScalar(bobScale);
+        pendulumSwingPivot.rotation.z = p.theta;
+        rebuildThetaArc(p.theta);
+
+        // Position Force Origin at Bob Center
+        const bobLocalX = Math.sin(p.theta) * visL;
+        const bobLocalY = (standHeight - 0.04) - Math.cos(p.theta) * visL;
+        pendForceOrigin.position.set(bobLocalX, bobLocalY, 0.10);
+
+        // Compute Real-Time Forces on Pendulum Bob
+        const weightMag = p.m * p.g;
+        const tensionMag = p.m * p.g * Math.cos(p.theta) + p.m * p.L * p.omega * p.omega;
+        const restoringSigned = -p.m * p.g * Math.sin(p.theta);
+
+        const forceScale = 0.032;
+        // 1. Downward Weight mg
+        arrowWeight.setVector(new THREE.Vector2(0, -1), weightMag * forceScale);
+        // 2. String Tension T (toward pivot: -sin(theta), +cos(theta))
+        arrowTension.setVector(new THREE.Vector2(-Math.sin(p.theta), Math.cos(p.theta)), tensionMag * forceScale);
+        // 3. Tangential Restoring Force -mg sin(theta) (tangent: +cos(theta), +sin(theta) * sign)
+        const tangSign = restoringSigned >= 0 ? 1 : -1;
+        arrowRestoring.setVector(
+          new THREE.Vector2(Math.cos(p.theta) * tangSign, Math.sin(p.theta) * tangSign),
+          Math.abs(restoringSigned) * forceScale * 1.45
+        );
+
+        projectAnchorToBadge(arrowWeight.tipAnchor, tagForce1, `mg = ${weightMag.toFixed(1)} N`, true);
+        projectAnchorToBadge(arrowTension.tipAnchor, tagForce2, `T = ${tensionMag.toFixed(1)} N`, true);
+        projectAnchorToBadge(arrowRestoring.tipAnchor, tagForce3, `F_t = ${restoringSigned.toFixed(1)} N`, Math.abs(restoringSigned) > 0.35);
+
+        const degVal = (p.theta * 180 / Math.PI);
+        const degStr = `${degVal >= 0 ? '+' : ''}${degVal.toFixed(1)}°`;
+        projectAnchorToBadge(thetaAnchor, tagTheta, `θ = ${degStr} (${p.theta.toFixed(2)} rad)`, true);
+
+        const v = p.L * p.omega;
+        const h = p.L * (1 - Math.cos(p.theta));
+        appState.energy.Ek = 0.5 * p.m * v * v;
+        appState.energy.Ep = p.m * p.g * h;
+      } else {
+        tagTheta.style.display = 'none';
+        const s = appState.spring;
+        const massX = 0.18 + s.x * 1.45;
+        const blockScale = 0.85 + s.m * 0.11;
+        springMassMesh.scale.setScalar(blockScale);
+        springMassMesh.position.x = massX;
+        springMassMesh.position.y = 0.08 + 0.19 * blockScale;
+
+        rebuildSpringCoilGeometry(-1.26, massX - 0.21 * blockScale);
+
+        // Update 3D Force & Velocity Vectors on Spring-Mass Block
+        springForceOrigin.position.set(massX, 0.08 + 0.22 * blockScale, 0.23 * blockScale);
+        const hookeSigned = -s.k * s.x;
+        const hDir = hookeSigned >= 0 ? 1 : -1;
+        arrowHooke.setVector(new THREE.Vector2(hDir, 0), Math.abs(hookeSigned) * 0.042);
+
+        const vDir = s.v >= 0 ? 1 : -1;
+        arrowSpringVel.group.position.y = 0.12;
+        arrowSpringVel.setVector(new THREE.Vector2(vDir, 0), Math.abs(s.v) * 0.24);
+
+        projectAnchorToBadge(arrowHooke.tipAnchor, tagForce1, `F_s = ${hookeSigned.toFixed(1)} N`, Math.abs(hookeSigned) > 0.4);
+        projectAnchorToBadge(arrowSpringVel.tipAnchor, tagForce2, `v = ${s.v.toFixed(2)} m/s`, Math.abs(s.v) > 0.12);
+        tagForce3.style.display = 'none';
+
+        appState.energy.Ek = 0.5 * s.m * s.v * s.v;
+        appState.energy.Ep = 0.5 * s.k * s.x * s.x;
+      }
+
+      const Etot = Math.max(appState.energy.Ek + appState.energy.Ep, 0.01);
+      const targetMax = Math.max(3.0, Math.ceil((Etot * 1.32) / 2) * 2);
+      appState.energy.maxScale += (targetMax - appState.energy.maxScale) * 0.1;
+
+      const dEk = appState.energy.Ek - prevEk;
+      appState.energy.flowDir = Math.abs(dEk) < 0.0003 ? 0 : (dEk > 0 ? 1 : -1);
+      appState.energy.flowRate = Math.min(1, Math.abs(dEk) * 18);
+
+      // Update 3D Kinetic & Potential Jars with Saturated Levels
+      const ekRatio = THREE.MathUtils.clamp(appState.energy.Ek / appState.energy.maxScale, 0.02, 0.96);
+      const epRatio = THREE.MathUtils.clamp(appState.energy.Ep / appState.energy.maxScale, 0.02, 0.96);
+
+      kineticJar.liqMesh.scale.y = ekRatio * kineticJar.jarH;
+      kineticJar.menMesh.position.y = ekRatio * kineticJar.jarH;
+      ekPointLight.intensity = 0.45 + ekRatio * 1.85;
+
+      potentialJar.liqMesh.scale.y = epRatio * potentialJar.jarH;
+      potentialJar.menMesh.position.y = epRatio * potentialJar.jarH;
+      epPointLight.intensity = 0.45 + epRatio * 1.95;
+
+      if (Math.abs(appState.energy.Ek - kineticJar.lastVal) > 0.05) {
+        kineticJar.lastVal = appState.energy.Ek;
+        kineticJar.updateCard(appState.energy.Ek, 'KINETIC ENERGY');
+      }
+      if (Math.abs(appState.energy.Ep - potentialJar.lastVal) > 0.05) {
+        potentialJar.lastVal = appState.energy.Ep;
+        potentialJar.updateCard(
+          appState.energy.Ep,
+          'POTENTIAL ENERGY'
+        );
+      }
+
+      // Animate saturated glowing energy pulses along the curved tube
+      const dir = appState.energy.flowDir;
+      energyPulses.forEach((pulse) => {
+        if (dir !== 0 && Etot > 0.05) {
+          pulse.u -= dir * dt * (0.45 + appState.energy.flowRate * 1.4);
+          if (pulse.u < 0) pulse.u += 1;
+          if (pulse.u > 1) pulse.u -= 1;
+        }
+        const pos = transferCurve.getPointAt(pulse.u);
+        pulse.mesh.position.copy(pos);
+        pulse.mat.color.setHex(pulse.u < 0.5 ? 0x0088ff : 0xff5500);
+        pulse.mesh.visible = (Etot > 0.05);
+      });
+
+      // Smoothly hinge open/close the 3D "Lift the flap" paper card
+      const targetFlapAngle = appState.flapOpen ? -Math.PI * 0.84 : 0;
+      appState.flapAngle += (targetFlapAngle - appState.flapAngle) * 0.14;
+      flapPivot.rotation.x = appState.flapAngle;
+    }
+
+    let lastTime = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (!lastTime) lastTime = now;
+      const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      const simDt = appState.isPlaying ? rawDt * (appState.slowMo ? 0.25 : 1.0) : 0;
+      if (simDt > 0) {
+        stepPhysics(simDt);
+      }
+
+      updateVisuals(rawDt);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      setSpread('pendulum');
+      requestAnimationFrame(animate);
+    };
+  </script>
+</body>
+</html>

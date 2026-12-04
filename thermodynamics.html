@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class 11 Thermodynamics — 3D Pop-Up Story Book</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;1,400;1,600;1,700&display=swap" rel="stylesheet">
+
+  <!-- Three.js r128 + OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #d7c5ac;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #webglContainer {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      cursor: grab;
+    }
+
+    #webglContainer.grabbing {
+      cursor: grabbing;
+    }
+
+    sub, sup {
+      font-size: 0.72em;
+      line-height: 0;
+      position: relative;
+      vertical-align: baseline;
+    }
+    sub { bottom: -0.22em; }
+    sup { top: -0.44em; }
+
+    /* Comic Callout Bubble Above Each Character's Head */
+    .comic-callout {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 24;
+      max-width: 245px;
+      background: #fffdf8;
+      border: 2.5px solid #090b0e;
+      border-radius: 16px;
+      padding: 8px 11px;
+      box-shadow: 0 10px 24px rgba(9, 11, 14, 0.24), 3px 3px 0 #090b0e;
+      transform: translate(-50%, -100%);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      color: #090b0e;
+    }
+
+    .comic-callout::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -11px;
+      transform: translateX(-50%);
+      border-width: 11px 9px 0 9px;
+      border-style: solid;
+      border-color: #090b0e transparent transparent transparent;
+    }
+
+    .comic-callout::before {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -8px;
+      transform: translateX(-50%);
+      z-index: 1;
+      border-width: 9px 7.5px 0 7.5px;
+      border-style: solid;
+      border-color: #fffdf8 transparent transparent transparent;
+    }
+
+    .comic-speaker {
+      font-size: 10px;
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .comic-line {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.32;
+      color: #090b0e;
+    }
+
+    /* Nameplate Beneath Each Character */
+    .char-nameplate {
+      position: fixed;
+      top: 0;
+      left: 0;
+      pointer-events: none;
+      z-index: 20;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #090b0e;
+      color: #fffdf8;
+      border: 2px solid #eab308;
+      box-shadow: 0 4px 10px rgba(9, 11, 14, 0.28);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+    }
+
+    /* Top Story Bar */
+    .story-top-bar {
+      background: rgba(255, 253, 248, 0.96);
+      backdrop-filter: blur(10px);
+      border: 2px solid #090b0e;
+      box-shadow: 0 8px 22px rgba(9, 11, 14, 0.18), 0 3px 0 #090b0e;
+    }
+
+    /* Bottom Floating Navigation & Dialogue Pill */
+    .bottom-pill {
+      background: rgba(255, 253, 248, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid #090b0e;
+      box-shadow: 0 10px 28px rgba(9, 11, 14, 0.24), 0 3px 0 #090b0e;
+    }
+
+    .pill-btn {
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #090b0e;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .pill-btn:hover {
+      background: rgba(9, 11, 14, 0.09);
+    }
+
+    .pill-btn.active {
+      background: #090b0e;
+      color: #fffdf8;
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen 3D WebGL Viewport -->
+  <div id="webglContainer"></div>
+
+  <!-- Top Chapter & Equation Strip -->
+  <div class="fixed top-3 left-1/2 -translate-x-1/2 z-30 story-top-bar rounded-full px-4 py-1.5 flex items-center gap-3 max-w-[94vw]">
+    <span id="chapterBadge" class="text-[11px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#eab308] text-[#090b0e] border border-[#090b0e]">
+      Page 1 / 5
+    </span>
+    <span id="chapterTitle" class="text-xs sm:text-sm font-bold text-[#090b0e] truncate" style="font-family: 'Playfair Display', serif;">
+      1. Isobaric Process (ΔP = 0)
+    </span>
+    <span id="chapterEq" class="hidden md:inline-block font-mono text-xs font-extrabold text-[#0055cc] px-2 py-0.5 rounded bg-[#f2ebdc] border border-[#090b0e]/25">
+      ΔP = 0 · ΔW = PΔV · ΔS<sub>univ</sub> ≥ 0
+    </span>
+  </div>
+
+  <!-- 4 Character Comic Callouts (Appearing Above Heads One After Another) -->
+  <div id="calloutAarav" class="comic-callout" style="display:none;">
+    <div class="comic-speaker"><span style="color:#0055cc;">Aarav</span><span id="badgeAarav" class="text-[9px] px-1.5 rounded bg-amber-200">#1</span></div>
+    <div id="lineAarav" class="comic-line"></div>
+  </div>
+
+  <div id="calloutMeera" class="comic-callout" style="display:none;">
+    <div class="comic-speaker"><span style="color:#be123c;">Meera</span><span id="badgeMeera" class="text-[9px] px-1.5 rounded bg-rose-200">#2</span></div>
+    <div id="lineMeera" class="comic-line"></div>
+  </div>
+
+  <div id="calloutKabir" class="comic-callout" style="display:none;">
+    <div class="comic-speaker"><span style="color:#c2410c;">Kabir</span><span id="badgeKabir" class="text-[9px] px-1.5 rounded bg-orange-200">#3</span></div>
+    <div id="lineKabir" class="comic-line"></div>
+  </div>
+
+  <div id="calloutRao" class="comic-callout" style="display:none;">
+    <div class="comic-speaker"><span style="color:#047857;">Dr. Rao</span><span id="badgeRao" class="text-[9px] px-1.5 rounded bg-emerald-200">#4</span></div>
+    <div id="lineRao" class="comic-line"></div>
+  </div>
+
+  <!-- 4 Character Nameplates Beneath Each Character -->
+  <div id="nameAarav" class="char-nameplate">Aarav</div>
+  <div id="nameMeera" class="char-nameplate">Meera</div>
+  <div id="nameKabir" class="char-nameplate">Kabir</div>
+  <div id="nameRao" class="char-nameplate">Dr. Rao</div>
+
+  <!-- Bottom Floating Navigation & Sequential Dialogue Controls -->
+  <div class="fixed bottom-3.5 left-1/2 -translate-x-1/2 z-30 bottom-pill rounded-full px-2 py-1.5 flex items-center gap-1 sm:gap-1.5 max-w-[94vw] overflow-x-auto">
+    <button class="pill-btn" onclick="prevPage()">← Prev Page</button>
+
+    <button id="pgBtn1" class="pill-btn active" onclick="goToPage(0)">Pg 1</button>
+    <button id="pgBtn2" class="pill-btn" onclick="goToPage(1)">Pg 2</button>
+    <button id="pgBtn3" class="pill-btn" onclick="goToPage(2)">Pg 3</button>
+    <button id="pgBtn4" class="pill-btn" onclick="goToPage(3)">Pg 4</button>
+    <button id="pgBtn5" class="pill-btn" onclick="goToPage(4)">Pg 5</button>
+
+    <div class="w-px h-5 bg-[#090b0e]/20 mx-0.5"></div>
+
+    <button id="btnNextLine" class="pill-btn active" onclick="advanceDialogueStep()">
+      <span>Next Dialogue →</span>
+    </button>
+
+    <button id="btnAutoPlay" class="pill-btn" onclick="toggleAutoDialogue()">
+      <span id="autoLabel">Auto: ON</span>
+    </button>
+
+    <button class="pill-btn" onclick="nextPage()">Next Page →</button>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CLASS 11 THERMODYNAMICS — 5-PAGE, 4-CHARACTER 3D POP-UP STORY BOOK
+    // =========================================================================
+
+    const STORY_PAGES = [
+      {
+        pageNum: 1,
+        title: '1. Isobaric Process (ΔP = 0)',
+        eqHtml: 'ΔP = 0 · ΔW = PΔV · ΔS<sub>univ</sub> ≥ 0',
+        showGraph: true,
+        graphMode: 'isobaric',
+        tSurr: 420,
+        qRate: 3.5,
+        dialogues: [
+          { who: 'aarav', html: 'In an <b>isobaric process</b>, pressure stays constant (<b>ΔP = 0</b>) while the burner heats the gas!' },
+          { who: 'meera', html: 'Watch the piston rise smoothly—volume <b>V</b> and temperature <b>T</b> increase together (<b>V ∝ T</b>).' },
+          { who: 'kabir', html: 'On the back <b>P–V</b> graph, the red dot traces a horizontal line at constant <b>P</b>, with work <b>ΔW = PΔV</b>!' },
+          { who: 'rao', html: 'Second Law: Heat flows from hotter surroundings (<b>T<sub>surr</sub> &gt; T</b>), so <b>ΔS<sub>univ</sub> = ΔS<sub>sys</sub> + ΔS<sub>surr</sub> &gt; 0</b>!' }
+        ]
+      },
+      {
+        pageNum: 2,
+        title: '2. Isochoric Process (ΔV = 0)',
+        eqHtml: 'ΔV = 0 · ΔW = 0 · ΔQ = ΔU = μC<sub>v</sub>ΔT',
+        showGraph: true,
+        graphMode: 'isochoric',
+        tSurr: 450,
+        qRate: 4.2,
+        dialogues: [
+          { who: 'kabir', html: 'Now the piston is locked! Volume stays fixed (<b>ΔV = 0</b>) in an <b>isochoric process</b>.' },
+          { who: 'meera', html: 'Because the piston cannot move, mechanical work is zero (<b>ΔW = PΔV = 0</b>), so <b>ΔQ = ΔU</b>!' },
+          { who: 'aarav', html: 'Molecules collide faster as <b>T</b> and <b>P</b> climb vertically along the <b>P–V</b> line (<b>P ∝ T</b>).' },
+          { who: 'rao', html: 'Second Law: Surroundings at <b>T<sub>surr</sub></b> transfer heat to raise gas entropy (<b>ΔS<sub>sys</sub> = μC<sub>v</sub> ln(T<sub>2</sub>/T<sub>1</sub>)</b>).' }
+        ]
+      },
+      {
+        pageNum: 3,
+        title: '3. Isothermal Process (ΔT = 0)',
+        eqHtml: 'ΔT = 0 · PV = μRT · ΔQ = ΔW = μRT ln(V<sub>2</sub>/V<sub>1</sub>)',
+        showGraph: true,
+        graphMode: 'isothermal',
+        tSurr: 305,
+        qRate: 2.2,
+        dialogues: [
+          { who: 'meera', html: 'In an <b>isothermal process</b>, temperature stays constant (<b>ΔT = 0</b>, so <b>ΔU = 0</b>)!' },
+          { who: 'aarav', html: 'As the piston expands, pressure <b>P</b> drops inversely with volume (<b>P ∝ 1/V</b>) along the hyperbola.' },
+          { who: 'kabir', html: 'Every joule of heat <b>ΔQ</b> from the surroundings converts into piston expansion work (<b>ΔQ = ΔW</b>)!' },
+          { who: 'rao', html: 'Second Law: Quasi-static heat exchange at <b>T ≈ T<sub>surr</sub></b> approaches reversible limit <b>ΔS<sub>univ</sub> → 0</b>!' }
+        ]
+      },
+      {
+        pageNum: 4,
+        title: '4. Adiabatic Process (ΔQ = 0)',
+        eqHtml: 'ΔQ = 0 · PV<sup>γ</sup> = const · ΔW = −ΔU',
+        showGraph: true,
+        graphMode: 'adiabatic_curve',
+        tSurr: 300,
+        qRate: 0.0,
+        dialogues: [
+          { who: 'aarav', html: 'With insulated walls, no heat enters or leaves the cylinder (<b>ΔQ = 0</b>) in an <b>adiabatic process</b>!' },
+          { who: 'kabir', html: 'As the gas expands and pushes the piston up, molecules slow down and temperature <b>T</b> drops sharply!' },
+          { who: 'meera', html: 'On the <b>P–V</b> graph, the adiabatic curve <b>PV<sup>γ</sup> = const</b> falls steeper than an isotherm (<b>γ &gt; 1</b>).' },
+          { who: 'rao', html: 'Second Law: Since <b>ΔQ = 0</b>, reversible adiabatic expansion is isentropic (<b>ΔS<sub>sys</sub> = 0</b>, <b>ΔS<sub>surr</sub> = 0</b>)!' }
+        ]
+      },
+      {
+        pageNum: 5,
+        title: '5. Cyclic Process — Carnot Engine',
+        eqHtml: '∮dU = 0 · η = 1 − T<sub>2</sub>/T<sub>1</sub> = 1 − Q<sub>2</sub>/Q<sub>1</sub>',
+        showGraph: true,
+        graphMode: 'carnot_cycle',
+        tSurr: 400,
+        qRate: 2.8,
+        dialogues: [
+          { who: 'kabir', html: 'The <b>Carnot Engine</b> combines two isothermal and two adiabatic steps into one closed <b>cyclic process</b>!' },
+          { who: 'aarav', html: 'Watch the red dot trace all 4 Carnot strokes on the <b>P–V</b> loop as the piston expands and compresses!' },
+          { who: 'meera', html: 'Over one complete cycle, internal energy returns to its start (<b>∮dU = 0</b>), and net work <b>W<sub>net</sub> = Q<sub>1</sub> − Q<sub>2</sub></b>!' },
+          { who: 'rao', html: 'Second Law (Carnot Theorem): Max efficiency <b>η = 1 − T<sub>2</sub>/T<sub>1</sub> &lt; 1</b>; <b>Q<sub>1</sub>/T<sub>1</sub> = Q<sub>2</sub>/T<sub>2</sub></b> (<b>ΔS<sub>cycle</sub> = 0</b>)!' }
+        ]
+      }
+    ];
+
+    const state = {
+      pageIndex: 0,
+      dialogueStep: 0,
+      autoPlay: true,
+      autoTimer: 0,
+      vNorm: 0.0,
+      vVel: 0.0,
+      tempK: 300.0,
+      pressKPa: 120.0,
+      tSurrK: 420.0,
+      dSUniv: 0.05,
+      procPhase: 0.0,
+      pageFlipProgress: 0.0
+    };
+
+    const container = document.getElementById('webglContainer');
+
+    // =========================================================================
+    // 1. THREE.JS SCENE, CAMERA, RENDERER & LIGHTING
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#d8c7af');
+    scene.fog = new THREE.Fog('#d8c7af', 18, 38);
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+    const DEFAULT_CAM_POS = new THREE.Vector3(0.0, 6.4, 7.8);
+    const DEFAULT_CAM_TARGET = new THREE.Vector3(0.0, 0.45, 0.05);
+    camera.position.copy(DEFAULT_CAM_POS);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.copy(DEFAULT_CAM_TARGET);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 14.5;
+    controls.maxPolarAngle = Math.PI * 0.465;
+    controls.minPolarAngle = 0.14;
+    controls.update();
+
+    const hemiLight = new THREE.HemisphereLight('#fffef8', '#bba990', 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#fff6e0', 0.95);
+    sunLight.position.set(-5.5, 9.2, 4.2);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight('#f8efe0', 0.32);
+    fillLight.position.set(6.0, 4.5, -3.5);
+    scene.add(fillLight);
+
+    function addInkEdges(mesh, thresholdAngle = 24, opacity = 0.95) {
+      const edges = new THREE.EdgesGeometry(mesh.geometry, thresholdAngle);
+      const line = new THREE.LineSegments(
+        edges,
+        new THREE.LineBasicMaterial({ color: '#090b0e', transparent: true, opacity })
+      );
+      mesh.add(line);
+      return line;
+    }
+
+    // =========================================================================
+    // 2. DESK MAT & GOLDEN POP-UP BOOK STAGE
+    // =========================================================================
+    const tableMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(42, 42),
+      new THREE.MeshStandardMaterial({ color: '#d7c5ac', roughness: 0.84 })
+    );
+    tableMesh.rotation.x = -Math.PI / 2;
+    tableMesh.position.y = -0.04;
+    tableMesh.receiveShadow = true;
+    scene.add(tableMesh);
+
+    const deskMatMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(11.2, 0.04, 6.4),
+      new THREE.MeshStandardMaterial({ color: '#74988c', roughness: 0.88 })
+    );
+    deskMatMesh.position.y = 0.0;
+    deskMatMesh.receiveShadow = true;
+    addInkEdges(deskMatMesh, 30, 0.4);
+    scene.add(deskMatMesh);
+
+    const bookGroup = new THREE.Group();
+    scene.add(bookGroup);
+
+    const hardCoverMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(8.25, 0.08, 5.35),
+      new THREE.MeshStandardMaterial({ color: '#eab308', roughness: 0.58 })
+    );
+    hardCoverMesh.position.set(0, 0.04, 0.05);
+    hardCoverMesh.castShadow = true;
+    hardCoverMesh.receiveShadow = true;
+    addInkEdges(hardCoverMesh, 30, 0.5);
+    bookGroup.add(hardCoverMesh);
+
+    const pageBlockMat = new THREE.MeshStandardMaterial({ color: '#efe5d1', roughness: 0.85 });
+    const leftBlock = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.16, 5.05), pageBlockMat);
+    leftBlock.position.set(-2.0, 0.14, 0.04);
+    leftBlock.castShadow = true;
+    leftBlock.receiveShadow = true;
+    addInkEdges(leftBlock, 30, 0.35);
+    bookGroup.add(leftBlock);
+
+    const rightBlock = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.16, 5.05), pageBlockMat);
+    rightBlock.position.set(2.0, 0.14, 0.04);
+    rightBlock.castShadow = true;
+    rightBlock.receiveShadow = true;
+    addInkEdges(rightBlock, 30, 0.35);
+    bookGroup.add(rightBlock);
+
+    // Turning Sheet Animation on Page Change
+    const turningSheetPivot = new THREE.Group();
+    turningSheetPivot.position.set(0, 0.24, 0.04);
+    turningSheetPivot.visible = false;
+    bookGroup.add(turningSheetPivot);
+
+    const turningSheetGeo = new THREE.PlaneGeometry(3.95, 5.02, 20, 6);
+    turningSheetGeo.rotateX(-Math.PI / 2);
+    turningSheetGeo.translate(1.975, 0.02, 0);
+    const turningSheetMesh = new THREE.Mesh(
+      turningSheetGeo,
+      new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.82, side: THREE.DoubleSide })
+    );
+    turningSheetPivot.add(turningSheetMesh);
+
+    // Left Page Editorial Canvas
+    const leftPageCanvas = document.createElement('canvas');
+    leftPageCanvas.width = 2048;
+    leftPageCanvas.height = 2600;
+    const leftCtx = leftPageCanvas.getContext('2d');
+    const leftPageTexture = new THREE.CanvasTexture(leftPageCanvas);
+    leftPageTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    leftPageTexture.encoding = THREE.sRGBEncoding;
+
+    function drawRichRuns(ctx, runs, x, y, opts = {}) {
+      const baseFont = opts.font || '600 38px "Playfair Display", Georgia, serif';
+      const baseColor = opts.color || '#090b0e';
+      const subFont = opts.subFont || '800 25px "Inter", sans-serif';
+      const supFont = opts.supFont || '800 25px "Inter", sans-serif';
+      let cx = x;
+      runs.forEach((seg) => {
+        if (seg.sub !== undefined) {
+          ctx.save();
+          ctx.font = subFont;
+          ctx.fillStyle = seg.color || baseColor;
+          ctx.fillText(seg.sub, cx, y + 10);
+          cx += ctx.measureText(seg.sub).width + 2;
+          ctx.restore();
+        } else if (seg.sup !== undefined) {
+          ctx.save();
+          ctx.font = supFont;
+          ctx.fillStyle = seg.color || baseColor;
+          ctx.fillText(seg.sup, cx, y - 16);
+          cx += ctx.measureText(seg.sup).width + 2;
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.font = seg.font || baseFont;
+          ctx.fillStyle = seg.color || baseColor;
+          ctx.fillText(seg.t || '', cx, y);
+          cx += ctx.measureText(seg.t || '').width;
+          ctx.restore();
+        }
+      });
+      return cx;
+    }
+
+    function renderLeftPage() {
+      const pg = STORY_PAGES[state.pageIndex];
+      const ctx = leftCtx;
+      const W = leftPageCanvas.width;
+      const H = leftPageCanvas.height;
+
+      ctx.fillStyle = '#fffdf8';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#0055cc';
+      ctx.font = '900 30px "Inter", sans-serif';
+      ctx.fillText(`CHAPTER 12 STORY  ·  PAGE ${pg.pageNum} OF 5`, 220, 175);
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '700 76px "Playfair Display", Georgia, serif';
+      ctx.fillText(pg.title, 220, 280);
+
+      // Equation Box with Subscripts & Greek Symbols
+      ctx.fillStyle = '#f2ebdc';
+      ctx.fillRect(220, 340, 1580, 190);
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(220, 340, 1580, 190);
+
+      if (pg.pageNum === 1) {
+        drawRichRuns(ctx, [{ t: 'Isobaric (ΔP = 0):  V/T = const   ·   ΔW = PΔV   ·   ΔS' }, { sub: 'univ' }, { t: ' ≥ 0' }], 270, 455, { font: 'italic 700 54px "Playfair Display", Georgia, serif', subFont: '800 32px "Inter", sans-serif' });
+      } else if (pg.pageNum === 2) {
+        drawRichRuns(ctx, [{ t: 'Isochoric (ΔV = 0):  P/T = const   ·   ΔW = 0   ·   ΔQ = ΔU' }], 270, 455, { font: 'italic 700 54px "Playfair Display", Georgia, serif' });
+      } else if (pg.pageNum === 3) {
+        drawRichRuns(ctx, [{ t: 'Isothermal (ΔT = 0):  PV = μRT   ·   ΔQ = ΔW = μRT ln(V' }, { sub: '2' }, { t: '/V' }, { sub: '1' }, { t: ')' }], 270, 455, { font: 'italic 700 50px "Playfair Display", Georgia, serif', subFont: '800 30px "Inter", sans-serif' });
+      } else if (pg.pageNum === 4) {
+        drawRichRuns(ctx, [{ t: 'Adiabatic (ΔQ = 0):  PV' }, { sup: 'γ' }, { t: ' = const   ·   ΔW = −ΔU   ·   ΔS' }, { sub: 'rev' }, { t: ' = 0' }], 270, 455, { font: 'italic 700 52px "Playfair Display", Georgia, serif', supFont: '800 32px "Inter", sans-serif', subFont: '800 32px "Inter", sans-serif' });
+      } else {
+        drawRichRuns(ctx, [{ t: 'Carnot Cycle:  ∮dU = 0   ·   η = 1 − T' }, { sub: '2' }, { t: '/T' }, { sub: '1' }, { t: '   ·   ΔS' }, { sub: 'univ' }, { t: ' ≥ 0' }], 270, 455, { font: 'italic 700 52px "Playfair Display", Georgia, serif', subFont: '800 32px "Inter", sans-serif' });
+      }
+
+      // Dialogue Transcript List on Left Page
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '900 28px "Inter", sans-serif';
+      ctx.fillText('CHARACTER DIALOGUE SEQUENCE', 220, 625);
+
+      const speakerNames = { aarav: 'Aarav', meera: 'Meera', kabir: 'Kabir', rao: 'Dr. Rao' };
+      const speakerColors = { aarav: '#0055cc', meera: '#be123c', kabir: '#c2410c', rao: '#047857' };
+
+      pg.dialogues.forEach((d, idx) => {
+        const y = 715 + idx * 185;
+        const active = idx === state.dialogueStep;
+        if (active) {
+          ctx.fillStyle = '#fef3c7';
+          ctx.fillRect(210, y - 55, 1600, 150);
+        }
+        ctx.fillStyle = speakerColors[d.who];
+        ctx.font = '900 32px "Inter", sans-serif';
+        ctx.fillText(`${idx + 1}. ${speakerNames[d.who]}${active ? '  [SPEAKING NOW]' : ''}`, 235, y);
+
+        const cleanText = d.html.replace(/<[^>]+>/g, '');
+        ctx.fillStyle = '#090b0e';
+        ctx.font = '600 35px "Playfair Display", Georgia, serif';
+        ctx.fillText(cleanText.slice(0, 74), 235, y + 52);
+        if (cleanText.length > 74) {
+          ctx.fillText(cleanText.slice(74), 235, y + 96);
+        }
+      });
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '900 34px "Inter", sans-serif';
+      ctx.fillText(`${pg.pageNum}`, 220, 2480);
+
+      leftPageTexture.needsUpdate = true;
+    }
+
+    const rightPageCanvas = document.createElement('canvas');
+    rightPageCanvas.width = 2048;
+    rightPageCanvas.height = 2600;
+    const rightCtx = rightPageCanvas.getContext('2d');
+    const rightPageTexture = new THREE.CanvasTexture(rightPageCanvas);
+    rightPageTexture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    rightPageTexture.encoding = THREE.sRGBEncoding;
+
+    function renderRightPage() {
+      const pg = STORY_PAGES[state.pageIndex];
+      const ctx = rightCtx;
+      const W = rightPageCanvas.width;
+      const H = rightPageCanvas.height;
+
+      ctx.fillStyle = '#fffdf8';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '700 36px "Playfair Display", Georgia, serif';
+      ctx.fillText('Pop-Up Stage: Vertical Cylinder (P, V, T) & Four Characters', 190, 2320);
+      ctx.font = '900 34px "Inter", sans-serif';
+      ctx.fillText(`${pg.pageNum}B`, W - 230, 2480);
+
+      rightPageTexture.needsUpdate = true;
+    }
+
+    const leftPageMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.92, 5.0),
+      new THREE.MeshStandardMaterial({ map: leftPageTexture, roughness: 0.85 })
+    );
+    leftPageMesh.rotation.x = -Math.PI / 2;
+    leftPageMesh.position.set(-2.0, 0.225, 0.04);
+    leftPageMesh.receiveShadow = true;
+    bookGroup.add(leftPageMesh);
+
+    const rightPageMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.92, 5.0),
+      new THREE.MeshStandardMaterial({ map: rightPageTexture, roughness: 0.85 })
+    );
+    rightPageMesh.rotation.x = -Math.PI / 2;
+    rightPageMesh.position.set(2.0, 0.225, 0.04);
+    rightPageMesh.receiveShadow = true;
+    bookGroup.add(rightPageMesh);
+
+    // =========================================================================
+    // 3. RIGHT PAGE POP-UP STAGE: BACK P-V GRAPH, VERTICAL CYLINDER & MOLECULES
+    // =========================================================================
+    const popUpRoot = new THREE.Group();
+    popUpRoot.position.set(2.0, 0.235, 0.05);
+    bookGroup.add(popUpRoot);
+
+    // --- Back P-V Indicator Graph (Shown When Required by Chapter) ---
+    const pvBoardGroup = new THREE.Group();
+    pvBoardGroup.position.set(-0.68, 0.0, -1.18);
+    pvBoardGroup.rotation.y = 0.22;
+    popUpRoot.add(pvBoardGroup);
+
+    const pvBoardMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(1.18, 1.12, 0.035),
+      new THREE.MeshStandardMaterial({ color: '#fffdf8', roughness: 0.84 })
+    );
+    pvBoardMesh.position.set(0, 0.56, 0);
+    pvBoardMesh.castShadow = true;
+    addInkEdges(pvBoardMesh, 25, 1.0);
+    pvBoardGroup.add(pvBoardMesh);
+
+    const pvCanvas = document.createElement('canvas');
+    pvCanvas.width = 600;
+    pvCanvas.height = 560;
+    const pvCtx = pvCanvas.getContext('2d');
+    const pvTex = new THREE.CanvasTexture(pvCanvas);
+    pvTex.encoding = THREE.sRGBEncoding;
+
+    const pvFaceMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.12, 1.04),
+      new THREE.MeshBasicMaterial({ map: pvTex })
+    );
+    pvFaceMesh.position.set(0, 0.56, 0.022);
+    pvBoardGroup.add(pvFaceMesh);
+
+    function renderPVGraph(pVal, vVal, mode) {
+      const ctx = pvCtx;
+      const W = pvCanvas.width;
+      const H = pvCanvas.height;
+
+      ctx.fillStyle = '#fffdf8';
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '900 24px "Inter", sans-serif';
+      ctx.fillText('P–V DIAGRAM', 26, 40);
+
+      const modeTitles = {
+        isobaric: 'Isobaric (ΔP = 0)',
+        isochoric: 'Isochoric (ΔV = 0)',
+        isothermal: 'Isotherm (PV = μRT)',
+        adiabatic_curve: 'Adiabat (PV^γ = const)',
+        carnot_cycle: 'Carnot Engine Cycle'
+      };
+      ctx.fillStyle = '#0055cc';
+      ctx.font = '800 20px "Inter", sans-serif';
+      ctx.fillText(modeTitles[mode] || 'P–V Path', 265, 40);
+
+      const ox = 82;
+      const oy = 435;
+      const axX = 460;
+      const axY = 325;
+
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(ox, oy - axY);
+      ctx.lineTo(ox, oy);
+      ctx.lineTo(ox + axX, oy);
+      ctx.stroke();
+
+      ctx.font = '900 26px "Inter", sans-serif';
+      ctx.fillStyle = '#090b0e';
+      ctx.fillText('P', ox - 36, oy - axY + 18);
+      ctx.fillText('V', ox + axX - 14, oy + 34);
+
+      const vToX = (v) => ox + 20 + THREE.MathUtils.clamp((v - 0.55) / 0.9, 0, 1) * (axX - 40);
+      const pToY = (p) => oy - THREE.MathUtils.clamp(p / 300, 0.05, 0.95) * (axY - 16);
+
+      let dotX = vToX(vVal);
+      let dotY = pToY(pVal);
+
+      if (mode === 'isobaric') {
+        const yIsoP = pToY(145);
+        const x1 = vToX(0.72);
+        const x2 = vToX(1.30);
+        ctx.fillStyle = 'rgba(0, 85, 204, 0.18)';
+        ctx.fillRect(Math.min(x1, dotX), yIsoP, Math.abs(dotX - x1), oy - yIsoP);
+
+        ctx.strokeStyle = '#0055cc';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(x1, yIsoP);
+        ctx.lineTo(x2, yIsoP);
+        ctx.stroke();
+        dotY = yIsoP;
+      } else if (mode === 'isochoric') {
+        const xIsoV = vToX(1.0);
+        const yBot = pToY(85);
+        const yTop = pToY(235);
+        ctx.strokeStyle = '#c2410c';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(xIsoV, yBot);
+        ctx.lineTo(xIsoV, yTop);
+        ctx.stroke();
+        dotX = xIsoV;
+      } else if (mode === 'carnot_cycle') {
+        // 4-Stroke Carnot Cycle: 1->2 Isothermal Exp (T1), 2->3 Adiabatic Exp, 3->4 Isothermal Comp (T2), 4->1 Adiabatic Comp
+        const pts = [];
+        const v1 = 0.68, v2 = 0.98, v3 = 1.32, v4 = 0.94;
+        const p1 = 245, p2 = p1 * (v1 / v2);
+        const p3 = p2 * Math.pow(v2 / v3, 1.55);
+        const p4 = p3 * (v3 / v4);
+
+        for (let i = 0; i <= 10; i++) {
+          const vS = v1 + (i / 10) * (v2 - v1);
+          pts.push({ x: vToX(vS), y: pToY(p1 * (v1 / vS)) });
+        }
+        for (let i = 1; i <= 10; i++) {
+          const vS = v2 + (i / 10) * (v3 - v2);
+          pts.push({ x: vToX(vS), y: pToY(p2 * Math.pow(v2 / vS, 1.55)) });
+        }
+        for (let i = 1; i <= 10; i++) {
+          const vS = v3 + (i / 10) * (v4 - v3);
+          pts.push({ x: vToX(vS), y: pToY(p3 * (v3 / vS)) });
+        }
+        for (let i = 1; i <= 10; i++) {
+          const vS = v4 + (i / 10) * (v1 - v4);
+          pts.push({ x: vToX(vS), y: pToY(p4 * Math.pow(v4 / vS, 1.55)) });
+        }
+
+        ctx.fillStyle = 'rgba(234, 88, 12, 0.24)';
+        ctx.beginPath();
+        pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#c2410c';
+        ctx.lineWidth = 5;
+        ctx.stroke();
+
+        const norm = (((state.procPhase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2);
+        const fIdx = norm * (pts.length - 1);
+        const i0 = Math.floor(fIdx);
+        const i1 = Math.min(pts.length - 1, i0 + 1);
+        const fr = fIdx - i0;
+        dotX = pts[i0].x + (pts[i1].x - pts[i0].x) * fr;
+        dotY = pts[i0].y + (pts[i1].y - pts[i0].y) * fr;
+      } else {
+        const exp = mode === 'adiabatic_curve' ? 5 / 3 : 1.0;
+        const cVal = 135 * Math.pow(1.0, exp);
+        ctx.strokeStyle = mode === 'adiabatic_curve' ? '#c2410c' : '#0055cc';
+        ctx.lineWidth = 5.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 50; i++) {
+          const vS = 0.62 + (i / 50) * 0.76;
+          const pS = cVal / Math.pow(vS, exp);
+          const px = vToX(vS);
+          const py = pToY(pS);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        dotY = pToY(cVal / Math.pow(Math.max(0.55, vVal), exp));
+      }
+
+      ctx.fillStyle = '#dc2626';
+      ctx.beginPath();
+      ctx.arc(dotX, dotY, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#090b0e';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      // Live P, V, T of Gas & Surroundings + Second Law Entropy Variation
+      ctx.fillStyle = '#090b0e';
+      ctx.font = '800 20px "Inter", sans-serif';
+      ctx.fillText(`Gas: P=${pVal.toFixed(0)} kPa · V=${vVal.toFixed(2)} m³ · T=${state.tempK.toFixed(0)} K`, 24, 492);
+      ctx.fillStyle = '#0055cc';
+      ctx.font = '800 19px "Inter", sans-serif';
+      ctx.fillText(`Surr: T_surr=${state.tSurrK.toFixed(0)} K · ΔS_univ=${state.dSUniv >= 0 ? '+' : ''}${state.dSUniv.toFixed(3)} J/K`, 24, 526);
+
+      pvTex.needsUpdate = true;
+    }
+
+    // --- Vertical Gas Cylinder & Piston with Bold Ink Outlines ---
+    const cylGroup = new THREE.Group();
+    cylGroup.position.set(0.28, 0.0, -0.25);
+    popUpRoot.add(cylGroup);
+
+    const cylBase = new THREE.Mesh(
+      new THREE.BoxGeometry(1.16, 0.10, 0.90),
+      new THREE.MeshStandardMaterial({ color: '#f3e8d2', roughness: 0.85 })
+    );
+    cylBase.position.set(0, 0.05, 0);
+    cylBase.castShadow = true;
+    cylBase.receiveShadow = true;
+    addInkEdges(cylBase, 24, 1.0);
+    cylGroup.add(cylBase);
+
+    const cylR = 0.42;
+    const cylH = 1.38;
+    const cylGlass = new THREE.Mesh(
+      new THREE.CylinderGeometry(cylR, cylR, cylH, 28, 1, true),
+      new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        transparent: true,
+        opacity: 0.22,
+        roughness: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    cylGlass.position.set(0, 0.10 + cylH / 2, 0);
+    cylGroup.add(cylGlass);
+
+    const inkMat = new THREE.MeshBasicMaterial({ color: '#090b0e' });
+    [-cylR, cylR].forEach((sx) => {
+      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, cylH, 10), inkMat);
+      strut.position.set(sx, 0.10 + cylH / 2, 0.02);
+      cylGroup.add(strut);
+    });
+
+    const topRim = new THREE.Mesh(new THREE.TorusGeometry(cylR, 0.024, 12, 32), inkMat);
+    topRim.rotation.x = Math.PI / 2;
+    topRim.position.set(0, 0.10 + cylH, 0);
+    cylGroup.add(topRim);
+
+    const botRim = new THREE.Mesh(new THREE.TorusGeometry(cylR, 0.024, 12, 32), inkMat);
+    botRim.rotation.x = Math.PI / 2;
+    botRim.position.set(0, 0.11, 0);
+    cylGroup.add(botRim);
+
+    // Gas Molecules (Less Transparent & Outlined)
+    const molGeo = new THREE.SphereGeometry(0.036, 14, 14);
+    const molOutlineGeo = new THREE.EdgesGeometry(molGeo, 18);
+    const molecules = [];
+    for (let i = 0; i < 24; i++) {
+      const mMat = new THREE.MeshStandardMaterial({
+        color: '#facc15',
+        emissive: '#ea580c',
+        emissiveIntensity: 0.35,
+        transparent: false,
+        opacity: 1.0,
+        roughness: 0.28
+      });
+      const mMesh = new THREE.Mesh(molGeo, mMat);
+      const mEdges = new THREE.LineSegments(molOutlineGeo, new THREE.LineBasicMaterial({ color: '#090b0e' }));
+      mMesh.add(mEdges);
+      cylGroup.add(mMesh);
+
+      const ang = (i / 24) * Math.PI * 2 + i * 0.6;
+      const rad = 0.07 + ((i * 29) % 100) / 100 * 0.24;
+      molecules.push({
+        mesh: mMesh,
+        mat: mMat,
+        x: Math.cos(ang) * rad,
+        y: 0.22 + ((i * 47) % 100) / 100 * 0.55,
+        z: Math.sin(ang) * rad,
+        vx: (((i * 17) % 10) - 4.5) * 0.2,
+        vy: (((i * 23) % 10) - 4.5) * 0.24,
+        vz: (((i * 31) % 10) - 4.5) * 0.2
+      });
+    }
+
+    // Vertical Piston
+    const pistonGroup = new THREE.Group();
+    pistonGroup.position.set(0, 0.85, 0);
+    cylGroup.add(pistonGroup);
+
+    const pistonHead = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.41, 0.41, 0.12, 28),
+      new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.5 })
+    );
+    pistonHead.castShadow = true;
+    addInkEdges(pistonHead, 25, 1.0);
+    pistonGroup.add(pistonHead);
+
+    const pistonRod = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.036, 0.036, 0.42, 12),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.5 })
+    );
+    pistonRod.position.set(0, 0.24, 0);
+    pistonGroup.add(pistonRod);
+
+    const pistonKnob = new THREE.Mesh(
+      new THREE.SphereGeometry(0.085, 18, 18),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.35 })
+    );
+    pistonKnob.position.set(0, 0.46, 0);
+    addInkEdges(pistonKnob, 25, 1.0);
+    pistonGroup.add(pistonKnob);
+
+    // Burner Beside Cylinder
+    const burnerBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.17, 0.15, 18),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.4 })
+    );
+    burnerBase.position.set(-0.58, 0.075, 0.55);
+    addInkEdges(burnerBase, 25, 1.0);
+    popUpRoot.add(burnerBase);
+
+    const flameCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.095, 0.24, 16),
+      new THREE.MeshBasicMaterial({ color: '#ff6a00' })
+    );
+    flameCone.position.set(-0.58, 0.26, 0.55);
+    popUpRoot.add(flameCone);
+
+    // =========================================================================
+    // 4. FOUR 3D POP-UP CHARACTERS ON THE STAGE WITH HEAD & NAMEPLATE ANCHORS
+    // =========================================================================
+    function createPaperCharacter(shirtHex, accentHex, xPos, zPos) {
+      const charGroup = new THREE.Group();
+      charGroup.position.set(xPos, 0.0, zPos);
+      charGroup.rotation.y = -0.25;
+      popUpRoot.add(charGroup);
+
+      const torso = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.30, 0.12),
+        new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.72 })
+      );
+      torso.position.set(0, 0.15, 0);
+      torso.castShadow = true;
+      addInkEdges(torso, 24, 1.0);
+      charGroup.add(torso);
+
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.115, 20, 20),
+        new THREE.MeshStandardMaterial({ color: '#fde68a', roughness: 0.65 })
+      );
+      head.position.set(0, 0.42, 0);
+      head.castShadow = true;
+      addInkEdges(head, 24, 0.9);
+      charGroup.add(head);
+
+      const cap = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.125, 0.06, 18),
+        new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.65 })
+      );
+      cap.position.set(0, 0.52, 0);
+      addInkEdges(cap, 24, 0.9);
+      charGroup.add(cap);
+
+      const headTopAnchor = new THREE.Object3D();
+      headTopAnchor.position.set(0, 0.62, 0);
+      charGroup.add(headTopAnchor);
+
+      const footAnchor = new THREE.Object3D();
+      footAnchor.position.set(0, -0.09, 0.08);
+      charGroup.add(footAnchor);
+
+      return { group: charGroup, headTopAnchor, footAnchor };
+    }
+
+    const chars = {
+      aarav: createPaperCharacter('#3b82f6', '#1d4ed8', -0.95, 0.95),
+      meera: createPaperCharacter('#f43f5e', '#be123c', -0.32, 1.05),
+      kabir: createPaperCharacter('#f97316', '#c2410c', 0.35, 1.05),
+      rao:   createPaperCharacter('#10b981', '#047857', 0.98, 0.92)
+    };
+
+    // =========================================================================
+    // 5. SEQUENTIAL DIALOGUE CALLOUTS, NAMEPLATES & PAGE NAVIGATION
+    // =========================================================================
+    const uiRefs = {
+      aarav: { callout: document.getElementById('calloutAarav'), line: document.getElementById('lineAarav'), badge: document.getElementById('badgeAarav'), name: document.getElementById('nameAarav') },
+      meera: { callout: document.getElementById('calloutMeera'), line: document.getElementById('lineMeera'), badge: document.getElementById('badgeMeera'), name: document.getElementById('nameMeera') },
+      kabir: { callout: document.getElementById('calloutKabir'), line: document.getElementById('lineKabir'), badge: document.getElementById('badgeKabir'), name: document.getElementById('nameKabir') },
+      rao:   { callout: document.getElementById('calloutRao'),   line: document.getElementById('lineRao'),   badge: document.getElementById('badgeRao'),   name: document.getElementById('nameRao') }
+    };
+
+    function syncHeaderAndDialogueUI() {
+      const pg = STORY_PAGES[state.pageIndex];
+      document.getElementById('chapterBadge').textContent = `Page ${pg.pageNum} / 5`;
+      document.getElementById('chapterTitle').textContent = pg.title;
+      document.getElementById('chapterEq').innerHTML = pg.eqHtml;
+
+      for (let i = 0; i < 5; i++) {
+        document.getElementById(`pgBtn${i + 1}`).classList.toggle('active', i === state.pageIndex);
+      }
+
+      const activeDialogue = pg.dialogues[state.dialogueStep % pg.dialogues.length];
+      ['aarav', 'meera', 'kabir', 'rao'].forEach((who, idx) => {
+        const dEntry = pg.dialogues[idx];
+        const isCurrent = activeDialogue && activeDialogue.who === who;
+        uiRefs[who].callout.style.display = isCurrent ? 'block' : 'none';
+        if (isCurrent && dEntry) {
+          uiRefs[who].line.innerHTML = dEntry.html;
+          uiRefs[who].badge.textContent = `#${state.dialogueStep + 1}/4`;
+        }
+      });
+
+      pvBoardGroup.visible = !!pg.showGraph;
+      renderLeftPage();
+      renderRightPage();
+    }
+
+    function advanceDialogueStep() {
+      const pg = STORY_PAGES[state.pageIndex];
+      state.dialogueStep = (state.dialogueStep + 1) % pg.dialogues.length;
+      state.autoTimer = 0;
+      syncHeaderAndDialogueUI();
+    }
+
+    function goToPage(idx) {
+      const nextIdx = ((idx % STORY_PAGES.length) + STORY_PAGES.length) % STORY_PAGES.length;
+      if (nextIdx !== state.pageIndex) {
+        state.pageFlipProgress = 1.0;
+      }
+      state.pageIndex = nextIdx;
+      state.dialogueStep = 0;
+      state.autoTimer = 0;
+      state.procPhase = 0;
+      const pg = STORY_PAGES[state.pageIndex];
+      state.tSurrK = pg.tSurr;
+      syncHeaderAndDialogueUI();
+    }
+
+    function nextPage() {
+      goToPage(state.pageIndex + 1);
+    }
+
+    function prevPage() {
+      goToPage(state.pageIndex - 1);
+    }
+
+    function toggleAutoDialogue() {
+      state.autoPlay = !state.autoPlay;
+      document.getElementById('autoLabel').textContent = state.autoPlay ? 'Auto: ON' : 'Auto: OFF';
+    }
+
+    // =========================================================================
+    // 6. SIMULATION LOOP, SCREEN-PROJECTED CALLOUTS & NAMEPLATES
+    // =========================================================================
+    const projV = new THREE.Vector3();
+
+    function projectToScreen(anchorObj, el, offsetY = 0) {
+      anchorObj.getWorldPosition(projV);
+      projV.project(camera);
+      if (projV.z > 1) {
+        el.style.display = 'none';
+        return;
+      }
+      const sx = (projV.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-projV.y * 0.5 + 0.5) * window.innerHeight + offsetY;
+      el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, ${el.classList.contains('comic-callout') ? '-100%' : '-50%'})`;
+    }
+
+    function updateSimulation(dt) {
+      const pg = STORY_PAGES[state.pageIndex];
+
+      if (state.autoPlay) {
+        state.autoTimer += dt;
+        if (state.autoTimer >= 3.4) {
+          state.autoTimer = 0;
+          state.dialogueStep = (state.dialogueStep + 1) % pg.dialogues.length;
+          syncHeaderAndDialogueUI();
+        }
+      }
+
+      if (state.pageFlipProgress > 0) {
+        state.pageFlipProgress = Math.max(0, state.pageFlipProgress - dt * 1.4);
+        turningSheetPivot.visible = state.pageFlipProgress > 0.01;
+        const p = 1 - state.pageFlipProgress;
+        turningSheetPivot.rotation.z = p * Math.PI;
+      } else {
+        turningSheetPivot.visible = false;
+      }
+
+      // Process-Specific Piston Motion & P, V, T, Surroundings, and 2nd Law Variations
+      state.procPhase = (state.procPhase + dt * 1.1) % (Math.PI * 2);
+      const wave = 0.5 - 0.5 * Math.cos(state.procPhase); // 0 -> 1 -> 0 smoothly
+      state.tSurrK = pg.tSurr;
+
+      if (pg.graphMode === 'isobaric') {
+        // Constant Pressure P = 145 kPa; V and T increase together
+        state.pressKPa = 145;
+        state.vNorm = -0.35 + wave * 0.78;
+        state.tempK = 280 + wave * 130;
+        state.dSUniv = Math.max(0, (1 / state.tempK - 1 / state.tSurrK) * 18);
+      } else if (pg.graphMode === 'isochoric') {
+        // Locked Piston (V = const = 1.00 m³); P and T climb together
+        state.vNorm = 0.0;
+        state.tempK = 270 + wave * 165;
+        state.pressKPa = 95 + wave * 135;
+        state.dSUniv = Math.max(0, (1 / state.tempK - 1 / state.tSurrK) * 20);
+      } else if (pg.graphMode === 'isothermal') {
+        // Constant Temperature T = 300 K; V increases while P drops (PV = const)
+        state.tempK = 300;
+        state.vNorm = -0.38 + wave * 0.82;
+        const vM3Tmp = 1.0 + state.vNorm * 0.55;
+        state.pressKPa = 135 / Math.max(0.55, vM3Tmp);
+        state.dSUniv = 0.004;
+      } else if (pg.graphMode === 'adiabatic_curve') {
+        // Insulated Expansion/Compression (ΔQ = 0); T drops on expansion, rises on compression
+        state.vNorm = -0.38 + wave * 0.82;
+        const vM3Tmp = 1.0 + state.vNorm * 0.55;
+        state.pressKPa = 135 * Math.pow(1.0 / Math.max(0.55, vM3Tmp), 5 / 3);
+        state.tempK = 300 * Math.pow(1.0 / Math.max(0.55, vM3Tmp), 2 / 3);
+        state.dSUniv = 0.000;
+      } else {
+        // 4-Stroke Carnot Cycle (Isothermal Exp T1=400K -> Adiabatic Exp -> Isothermal Comp T2=250K -> Adiabatic Comp)
+        const u = state.procPhase / (Math.PI * 2);
+        if (u < 0.25) {
+          const f = u / 0.25;
+          state.vNorm = -0.45 + f * 0.42;
+          state.tempK = 400;
+          state.tSurrK = 400;
+        } else if (u < 0.50) {
+          const f = (u - 0.25) / 0.25;
+          state.vNorm = -0.03 + f * 0.48;
+          state.tempK = 400 - f * 150;
+          state.tSurrK = 300;
+        } else if (u < 0.75) {
+          const f = (u - 0.50) / 0.25;
+          state.vNorm = 0.45 - f * 0.52;
+          state.tempK = 250;
+          state.tSurrK = 250;
+        } else {
+          const f = (u - 0.75) / 0.25;
+          state.vNorm = -0.07 - f * 0.38;
+          state.tempK = 250 + f * 150;
+          state.tSurrK = 300;
+        }
+        const vM3Tmp = 1.0 + state.vNorm * 0.55;
+        state.pressKPa = 110 * (state.tempK / 300) / Math.max(0.55, vM3Tmp);
+        state.dSUniv = 0.000;
+      }
+
+      const pistonY = 0.85 + state.vNorm * 0.46;
+      pistonGroup.position.y = pistonY;
+
+      const tempNorm = THREE.MathUtils.clamp((state.tempK - 220) / 210, 0, 1);
+      const molColor = new THREE.Color().lerpColors(new THREE.Color('#38bdf8'), new THREE.Color('#facc15'), tempNorm);
+      const speedScale = 0.6 + tempNorm * 1.3;
+      const minY = 0.16;
+      const maxY = Math.max(0.26, pistonY - 0.09);
+
+      molecules.forEach((m) => {
+        m.x += m.vx * speedScale * dt;
+        m.y += m.vy * speedScale * dt;
+        m.z += m.vz * speedScale * dt;
+
+        const r = Math.hypot(m.x, m.z);
+        if (r > 0.34) {
+          const nx = m.x / r;
+          const nz = m.z / r;
+          m.x = nx * 0.34;
+          m.z = nz * 0.34;
+          const dot = m.vx * nx + m.vz * nz;
+          if (dot > 0) { m.vx -= 2 * dot * nx; m.vz -= 2 * dot * nz; }
+        }
+        if (m.y < minY) { m.y = minY; m.vy = Math.abs(m.vy); }
+        if (m.y > maxY) { m.y = maxY; m.vy = -Math.abs(m.vy); }
+
+        m.mesh.position.set(m.x, m.y, m.z);
+        m.mat.color.copy(molColor);
+        m.mat.emissive.copy(molColor);
+      });
+
+      flameCone.visible = pg.qRate > 0.1 && (pg.graphMode !== 'carnot_cycle' || state.procPhase < Math.PI * 0.5);
+      const flicker = 0.9 + Math.sin(performance.now() * 0.018) * 0.14;
+      flameCone.scale.set(flicker, flicker, flicker);
+
+      const vM3 = 1.0 + state.vNorm * 0.55;
+      if (pg.showGraph) {
+        renderPVGraph(state.pressKPa, vM3, pg.graphMode);
+      }
+
+      const activeSpeaker = pg.dialogues[state.dialogueStep % pg.dialogues.length].who;
+      ['aarav', 'meera', 'kabir', 'rao'].forEach((who) => {
+        projectToScreen(chars[who].footAnchor, uiRefs[who].name, 14);
+        if (activeSpeaker === who) {
+          projectToScreen(chars[who].headTopAnchor, uiRefs[who].callout, -10);
+          uiRefs[who].callout.style.display = 'block';
+        } else {
+          uiRefs[who].callout.style.display = 'none';
+        }
+      });
+    }
+
+    let lastTime = 0;
+    function animate(now) {
+      requestAnimationFrame(animate);
+      if (!lastTime) lastTime = now;
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      updateSimulation(dt);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    renderer.domElement.addEventListener('pointerdown', () => container.classList.add('grabbing'));
+    window.addEventListener('pointerup', () => container.classList.remove('grabbing'));
+
+    syncHeaderAndDialogueUI();
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>
