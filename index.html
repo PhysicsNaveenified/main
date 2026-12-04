@@ -868,6 +868,12 @@ body{padding-top:calc(var(--nav-h,70px) + 40px);}
 .ls-qt{margin-bottom:.6rem;line-height:1.7}.ls-qt img,.ls-opt img{max-width:100%;max-height:320px;background:#fff;border-radius:3px;vertical-align:middle}
 .ls-opt{margin:.3rem 0;padding:.4rem .7rem;border-radius:3px}.ls-opt.cor{background:rgba(100,220,120,.18)}.ls-opt.wrg{background:rgba(255,107,107,.18)}.ls-opt em{font-size:.78rem;color:var(--muted);font-style:normal}
 .ls-q small{color:var(--muted)}
+
+/* offsets: nav + announcement ticker */
+html{scroll-padding-top:calc(var(--nav-h,70px) + var(--tick-h,40px) + 8px);}
+body{padding-top:calc(var(--nav-h,70px) + var(--tick-h,40px));}
+.class-page{padding-top:0;}
+.tab-nav{top:calc(var(--nav-h,70px) + var(--tick-h,40px));}
 </style>
 </head>
 <body>
@@ -1236,13 +1242,13 @@ body{padding-top:calc(var(--nav-h,70px) + 40px);}
             <p class="sim-title">Ball thrown up vertically</p>
             <p class="sim-desc">Have a look at the velocity and acceleration of the ball thrown up vertically.</p>
           </div>
-          <div class="sim-item" onclick="openYT('https://phet.colorado.edu/en/simulations/gravity-and-orbits')">
-            <p class="sim-title">Gravity and Orbits</p>
-            <p class="sim-desc">Visualise gravitational force and satellite orbits interactively.</p>
+          <div class="sim-item" onclick="openYT('https://physicsnaveenified.github.io/main/thermodynamics.html')">
+            <p class="sim-title">Thermodynamics</p>
+            <p class="sim-desc">Visualise thermodynamic processes as a story.</p>
           </div>
-          <div class="sim-item" onclick="openYT('https://phet.colorado.edu/en/simulations/masses-and-springs')">
-            <p class="sim-title">Masses and Springs</p>
-            <p class="sim-desc">Explore SHM, damping and resonance with a virtual spring system.</p>
+          <div class="sim-item" onclick="openYT('https://physicsnaveenified.github.io/main/Simple_Harmonic_Motion.html')">
+            <p class="sim-title">Simple Harmonic Motions</p>
+            <p class="sim-desc">Explore SHM with a pendulum and a virtual spring system.</p>
           </div>
           <div class="sim-item" onclick="openYT('https://phet.colorado.edu/en/simulations/energy-skate-park')">
             <p class="sim-title">Energy Skate Park</p>
@@ -1592,9 +1598,11 @@ body{padding-top:calc(var(--nav-h,70px) + 40px);}
 <!-- THREE.JS -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
-  function syncNavHeight() {
+function syncNavHeight() {
   const nav = document.querySelector('nav');
+  const tick = document.querySelector('.announce-ticker');
   if (nav) document.documentElement.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+  if (tick) document.documentElement.style.setProperty('--tick-h', tick.offsetHeight + 'px');
 }
 window.addEventListener('load', syncNavHeight);
 window.addEventListener('resize', syncNavHeight);
@@ -1723,19 +1731,26 @@ window.addEventListener('load', () => {
 function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById(name + '-page').classList.add('active');
-  setTimeout(() => {
-    document.getElementById(name + '-page').scrollIntoView({ behavior: 'smooth' });
-  }, 50);
+  // go to the very top; the body padding keeps content just below the ticker
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   document.querySelectorAll('.class-btn').forEach(b => b.classList.remove('active'));
   if (name === 'class11') document.querySelector('.class-btn-11').classList.add('active');
   if (name === 'class12') document.querySelector('.class-btn-12').classList.add('active');
 }
-  function switchTab(btn, panelId) {
+
+function switchTab(btn, panelId) {
   const parent = btn.closest('.class-page');
   parent.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   parent.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
-  document.getElementById(panelId).classList.add('active');
+  const panel = document.getElementById(panelId);
+  panel.classList.add('active');
+
+  // scroll so the panel starts right below nav + ticker + sticky tab bar
+  const tickBottom = document.querySelector('.announce-ticker').getBoundingClientRect().bottom;
+  const tabH = btn.closest('.tab-nav').offsetHeight;
+  const top = panel.getBoundingClientRect().top + window.scrollY - tickBottom - tabH;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
 }
 
 function openYT(url) {
