@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class 12 EMI 3D Lab: Faraday's Law, Lenz's Law & AC Generator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      color: #0f172a;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Crisp Light-Mode Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    input[type="range"].slider-blue::-webkit-slider-thumb {
+      background: #2563eb;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+    }
+
+    input[type="range"].slider-emerald::-webkit-slider-thumb {
+      background: #059669;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.45);
+    }
+
+    input[type="range"].slider-amber::-webkit-slider-thumb {
+      background: #d97706;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.5);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    /* 3D Projected HTML Labels */
+    .scene-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.76rem;
+      padding: 3px 8px;
+      border-radius: 7px;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+      transition: opacity 0.15s ease;
+      z-index: 5;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+
+  <!-- Import Map for Three.js r160 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Floating 3D Anchored Labels Layer -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10">
+    <!-- Mode 1 & 2: Magnet + Copper Solenoid Coil -->
+    <div id="label-mag-n" class="scene-label bg-red-600 text-white border border-red-700">N (North)</div>
+    <div id="label-mag-s" class="scene-label bg-blue-600 text-white border border-blue-700">S (South)</div>
+    <div id="label-coil" class="scene-label bg-amber-600 text-white border border-amber-700">Copper Coil (N turns)</div>
+    <div id="label-galv" class="scene-label bg-slate-900 text-white border border-slate-700">Galvanometer (G)</div>
+    <div id="label-lenz-face" class="scene-label bg-purple-600 text-white border border-purple-700">Induced Face: Neutral</div>
+    <div id="label-force" class="scene-label bg-emerald-600 text-white border border-emerald-700">Opposing Force</div>
+
+    <!-- Mode 3: AC Generator Labels -->
+    <div id="label-gen-n" class="scene-label bg-red-600 text-white border border-red-700">N-Pole</div>
+    <div id="label-gen-s" class="scene-label bg-blue-600 text-white border border-blue-700">S-Pole</div>
+    <div id="label-armature" class="scene-label bg-amber-600 text-white border border-amber-700">Armature ABCD</div>
+    <div id="label-normal-vec" class="scene-label bg-emerald-600 text-white border border-emerald-700">Area Normal (n̂)</div>
+    <div id="label-slip-rings" class="scene-label bg-slate-800 text-white border border-slate-700">Slip Rings R₁, R₂ &amp; Brushes</div>
+  </div>
+
+  <!-- TOP BAR: 3 Interactive Concept Modes + Panel Toggles -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Formula HUD Toggle -->
+    <div class="pointer-events-auto flex items-center gap-2 bg-white/92 backdrop-blur-md border border-slate-300/90 rounded-full px-3 py-1.5 shadow-md">
+      <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+      <span class="text-xs font-extrabold tracking-tight text-slate-900 hidden sm:inline">EMI 3D Lab</span>
+      <button id="toggle-hud-btn" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[11px] font-bold text-slate-700 transition">
+        Hide Formula HUD
+      </button>
+    </div>
+
+    <!-- Center: 3 Concept Modes Pill Switcher -->
+    <nav class="pointer-events-auto flex items-center bg-white/92 backdrop-blur-md border border-slate-300/90 rounded-full p-1 shadow-md overflow-x-auto max-w-full">
+      <button id="mode-faraday" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-red-600 text-white shadow-sm transition whitespace-nowrap">
+        1. Faraday's Law (ε = -N dΦ/dt)
+      </button>
+      <button id="mode-lenz" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+        2. Lenz's Law (Opposition)
+      </button>
+      <button id="mode-generator" class="mode-btn px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+        3. AC Generator (ε = ε₀ sin ωt)
+      </button>
+    </nav>
+
+    <!-- Right: Controls Drawer Toggle -->
+    <div class="pointer-events-auto flex items-center gap-2 bg-white/92 backdrop-blur-md border border-slate-300/90 rounded-full px-3 py-1.5 shadow-md">
+      <button id="toggle-controls-btn" class="px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-[11px] font-bold text-white shadow-sm transition">
+        Hide Controls
+      </button>
+    </div>
+  </header>
+
+  <!-- TOP-LEFT SELF-EXPLANATION & LIVE OSCILLOSCOPE TILE -->
+  <section id="concept-tile" class="fixed top-16 left-3 z-20 w-[265px] sm:w-[295px] bg-white/95 backdrop-blur-lg border border-slate-300/90 rounded-2xl shadow-xl overflow-hidden transition-all duration-300">
+    <div id="concept-tile-header" class="px-3 py-1.5 bg-gradient-to-r from-red-600 to-amber-600 text-white flex items-center justify-between">
+      <div class="flex items-center gap-1.5">
+        <span class="text-xs">⚡</span>
+        <span id="concept-tile-title" class="text-[11px] font-extrabold tracking-tight">Self-Explanation &amp; Live Graph</span>
+      </div>
+      <button id="toggle-concept-btn" class="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[10px] font-bold transition">
+        Minimize
+      </button>
+    </div>
+
+    <div id="concept-tile-body" class="p-2.5 space-y-2">
+      <!-- Live Oscilloscope Canvas (Flux Φ(t) & Induced EMF ε(t)) -->
+      <div class="relative w-full h-[112px] rounded-xl bg-slate-900 border border-slate-700 overflow-hidden shadow-inner">
+        <canvas id="scope-canvas" width="275" height="112" class="w-full h-full block"></canvas>
+        <div class="absolute top-1 left-2 flex items-center gap-2 text-[9px] font-bold mono">
+          <span class="text-sky-400">● Flux Φ</span>
+          <span class="text-amber-400">● EMF ε</span>
+        </div>
+      </div>
+
+      <!-- Step-by-Step Self-Explanation Box -->
+      <div id="self-explain-box" class="bg-amber-50/90 border border-amber-300 rounded-xl p-2 text-[11px] leading-snug text-slate-800 font-medium">
+        Move the bar magnet toward or away from the copper coil! Only a <strong>changing magnetic flux (dΦ/dt ≠ 0)</strong> induces an EMF and deflects the galvanometer.
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM-LEFT COMPACT FORMULA & PHYSICS HUD (Collapsible) -->
+  <section id="formula-hud" class="fixed bottom-16 left-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[385px] bg-white/92 backdrop-blur-lg border border-slate-300/90 rounded-2xl p-3.5 shadow-xl transition-all duration-300">
+    <!-- HUD 1 & 2: Faraday's & Lenz's Law Readouts -->
+    <div id="hud-faraday-lenz" class="space-y-2">
+      <div id="emi-state-badge" class="w-full px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-300 text-slate-800 text-xs font-extrabold flex items-center justify-between gap-2">
+        <span id="emi-state-title">Stationary Magnet (No Flux Change)</span>
+        <span id="emi-state-sub" class="mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-slate-300">ε = 0.00 V</span>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Faraday-Neumann Law</span>
+          <span class="mono text-[10px] font-bold text-slate-600">ε = -N · (dΦB / dt)</span>
+        </div>
+        <div id="faraday-live-eq" class="mono text-xs font-extrabold text-slate-900 mt-1">
+          ε = -100 × (0.000 Wb/s) = 0.00 V
+        </div>
+        <div id="lenz-live-desc" class="mono text-[11px] text-purple-700 font-bold mt-0.5">
+          Induced Current: 0.00 A | Coil Face: Neutral
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mono text-center">
+        <div class="bg-sky-50 border border-sky-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-sky-700">Flux (ΦB)</div>
+          <div id="hud-flux-val" class="text-xs font-extrabold text-slate-900">0.42 mWb</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-amber-700">Induced EMF (ε)</div>
+          <div id="hud-emf-val" class="text-xs font-extrabold text-slate-900">0.00 V</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-emerald-700">Current (I = ε/R)</div>
+          <div id="hud-curr-val" class="text-xs font-extrabold text-slate-900">0.00 A</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD 3: AC Generator Readouts -->
+    <div id="hud-generator" class="hidden space-y-2">
+      <div id="gen-state-badge" class="w-full px-3 py-1.5 rounded-xl bg-amber-100 border border-amber-400 text-amber-900 text-xs font-extrabold flex items-center justify-between gap-2">
+        <span id="gen-state-title">AC Generator Running (Sinusoidal Output)</span>
+        <span id="gen-peak-badge" class="mono text-[10px] bg-white/90 px-1.5 py-0.5 rounded border border-amber-300">ε₀ = NBAω = 4.71 V</span>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Instantaneous AC Equations</span>
+          <span class="mono text-[10px] font-bold text-slate-600">Φ = NBA cos(ωt)</span>
+        </div>
+        <div id="gen-live-eq" class="mono text-xs font-extrabold text-slate-900 mt-1">
+          ε = 4.71 × sin(45°) = +3.33 V
+        </div>
+        <div id="gen-fleming-desc" class="mono text-[11px] text-emerald-700 font-bold mt-0.5">
+          Fleming's Right-Hand Rule: A→B→C→D (Half-Cycle +)
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mono text-center">
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-purple-700">Angle θ = ωt</div>
+          <div id="hud-gen-angle" class="text-xs font-extrabold text-slate-900">45°</div>
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-sky-700">Flux (ΦB)</div>
+          <div id="hud-gen-flux" class="text-xs font-extrabold text-slate-900">+0.53 Wb</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-amber-700">AC EMF (ε)</div>
+          <div id="hud-gen-emf" class="text-xs font-extrabold text-slate-900">+3.33 V</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT COMPACT COLLAPSIBLE CONTROL DRAWER -->
+  <aside id="control-sidebar" class="fixed top-16 right-3 bottom-16 w-[calc(100vw-1.5rem)] sm:w-[330px] z-20 bg-white/92 backdrop-blur-lg border border-slate-300/90 rounded-2xl shadow-xl flex flex-col overflow-hidden transition-transform duration-300 translate-x-0">
+    <!-- Camera Quick Views Strip -->
+    <div class="px-3 py-2 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between gap-1">
+      <button id="cam-3d" class="cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white shadow-sm transition">
+        3D View
+      </button>
+      <button id="cam-front" class="cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+        Side 2D
+      </button>
+      <button id="cam-coil" class="cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+        Coil Face
+      </button>
+      <button id="cam-reset" class="cam-btn py-1 px-2 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+        Reset
+      </button>
+    </div>
+
+    <!-- Scrollable Mode-Specific Controls -->
+    <div class="p-3 overflow-y-auto custom-scroll flex-1 space-y-3">
+      <!-- ==================== CONTROLS FOR MODE 1 & 2: FARADAY & LENZ ==================== -->
+      <div id="controls-faraday-lenz" class="space-y-3">
+        <!-- Manual Magnet Position Slider -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-mag-x" class="text-xs font-bold text-red-700">Magnet Position (x)</label>
+            <span id="val-mag-x" class="mono text-xs font-extrabold text-slate-900">-4.20 cm</span>
+          </div>
+          <input id="slider-mag-x" type="range" min="-6.2" max="1.6" step="0.02" value="-4.2" />
+          <div class="flex justify-between text-[10px] mono text-slate-500 mt-1">
+            <span>Far Left</span>
+            <span>Entering Coil</span>
+            <span>Inside Coil</span>
+          </div>
+        </div>
+
+        <!-- Auto-Oscillate & Guided Lenz Scenarios -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-2">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            Interactive Motions &amp; Lenz Scenarios
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button id="btn-oscillate" class="py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-sm transition">
+              ▶ Auto Oscillate
+            </button>
+            <button id="btn-flip-poles" class="py-1.5 px-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold transition">
+              ⇄ Flip N / S Poles
+            </button>
+            <button id="btn-push-in" class="py-1.5 px-2 rounded-lg bg-red-50 hover:bg-red-100 border border-red-300 text-red-900 text-[11px] font-bold transition">
+              → Thrust Magnet In
+            </button>
+            <button id="btn-pull-out" class="py-1.5 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-bold transition">
+              ← Pull Magnet Out
+            </button>
+          </div>
+        </div>
+
+        <!-- Number of Coil Turns (N) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-turns" class="text-xs font-bold text-amber-700">Number of Turns (N)</label>
+            <span id="val-turns" class="mono text-xs font-extrabold text-slate-900">100 turns</span>
+          </div>
+          <input id="slider-turns" class="slider-amber" type="range" min="20" max="250" step="10" value="100" />
+        </div>
+
+        <!-- Magnet Strength (B0) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-b-strength" class="text-xs font-bold text-blue-700">Magnet Strength (B)</label>
+            <span id="val-b-strength" class="mono text-xs font-extrabold text-slate-900">1.00 T</span>
+          </div>
+          <input id="slider-b-strength" class="slider-blue" type="range" min="0.4" max="2.0" step="0.1" value="1.0" />
+        </div>
+      </div>
+
+      <!-- ==================== CONTROLS FOR MODE 3: AC GENERATOR ==================== -->
+      <div id="controls-generator" class="hidden space-y-3">
+        <!-- Play/Pause & Step Controls -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-gen-play" class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition">
+            ⏸ Pause Rotation
+          </button>
+          <button id="btn-gen-step90" class="py-2 px-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-400 text-amber-900 text-xs font-bold transition">
+            ⏭ Step +45°
+          </button>
+        </div>
+
+        <!-- Angular Speed (ω) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-omega" class="text-xs font-bold text-red-700">Angular Speed (ω)</label>
+            <span id="val-omega" class="mono text-xs font-extrabold text-slate-900">2.0 rad/s</span>
+          </div>
+          <input id="slider-omega" type="range" min="0.2" max="5.0" step="0.1" value="2.0" />
+        </div>
+
+        <!-- Magnetic Field Strength (B) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-gen-b" class="text-xs font-bold text-blue-700">Magnetic Field (B)</label>
+            <span id="val-gen-b" class="mono text-xs font-extrabold text-slate-900">1.20 T</span>
+          </div>
+          <input id="slider-gen-b" class="slider-blue" type="range" min="0.4" max="2.5" step="0.1" value="1.2" />
+        </div>
+
+        <!-- Armature Turns (N) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-gen-n" class="text-xs font-bold text-amber-700">Armature Turns (N)</label>
+            <span id="val-gen-n" class="mono text-xs font-extrabold text-slate-900">50 turns</span>
+          </div>
+          <input id="slider-gen-n" class="slider-amber" type="range" min="10" max="150" step="5" value="50" />
+        </div>
+
+        <!-- Key Generator Positions -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Inspect Critical Coil Orientations
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-angle="0" class="gen-angle-btn py-1.5 px-2 rounded-lg bg-white hover:bg-sky-50 border border-slate-300 text-[11px] font-bold text-slate-800">
+              θ = 0° (Max Φ, ε = 0)
+            </button>
+            <button data-angle="90" class="gen-angle-btn py-1.5 px-2 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 text-[11px] font-bold text-slate-800">
+              θ = 90° (Φ = 0, Max ε)
+            </button>
+            <button data-angle="180" class="gen-angle-btn py-1.5 px-2 rounded-lg bg-white hover:bg-sky-50 border border-slate-300 text-[11px] font-bold text-slate-800">
+              θ = 180° (-Max Φ, ε = 0)
+            </button>
+            <button data-angle="270" class="gen-angle-btn py-1.5 px-2 rounded-lg bg-white hover:bg-amber-50 border border-slate-300 text-[11px] font-bold text-slate-800">
+              θ = 270° (Φ = 0, -Max ε)
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Visual Overlays Toggles -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          3D Physics Vectors &amp; Overlays
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs font-semibold text-slate-700">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-bfield" type="checkbox" checked class="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer" />
+            <span>B-Field Lines</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-current" type="checkbox" checked class="w-3.5 h-3.5 accent-amber-600 rounded cursor-pointer" />
+            <span>Current Flow</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-lenz-arrows" type="checkbox" checked class="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer" />
+            <span>Lenz / Force Vec</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-labels" type="checkbox" checked class="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer" />
+            <span>3D Labels</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM BRANDING & QR CODE FOOTER -->
+  <footer class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex items-center gap-3.5 bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl pl-4 pr-2.5 py-1.5 shadow-xl">
+    <div class="flex flex-col">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+        <span class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">PhysicsNaveenified</span>
+      </div>
+      <a href="https://physicsnaveenified.github.io/main/" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold text-blue-600 hover:underline mono pl-4">
+        https://physicsnaveenified.github.io/main/
+      </a>
+    </div>
+    <a href="https://physicsnaveenified.github.io/main/" target="_blank" rel="noopener noreferrer" title="Scan or click to visit PhysicsNaveenified" class="flex items-center justify-center bg-white p-1.5 rounded-xl border border-slate-300 shadow-sm hover:scale-105 transition-transform">
+      <div id="footer-qrcode" class="w-10 h-10 flex items-center justify-center"></div>
+    </a>
+  </footer>
+
+  <!-- Three.js Application Script -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. GLOBAL SIMULATION STATE
+    // =========================================================================
+    const state = {
+      mode: 'faraday', // 'faraday' | 'lenz' | 'generator'
+      // Mode 1 & 2: Magnet + Solenoid Coil
+      magX: -4.2,
+      prevMagX: -4.2,
+      magVel: 0,
+      northRight: true,     // true = N-pole faces coil (+x), false = S-pole faces coil
+      autoOscillate: false,
+      oscPhase: 0,
+      impulseVel: 0,
+      coilTurns: 100,
+      magStrength: 1.0,
+      coilResistance: 2.0,  // Ohms
+      // Mode 3: AC Generator
+      genPlaying: true,
+      genAngle: 0.785,      // radians
+      genOmega: 2.0,        // rad/s
+      genB: 1.2,            // Tesla
+      genTurns: 50,
+      genArea: 0.04,        // m^2
+      // Visual toggles
+      showBField: true,
+      showCurrent: true,
+      showLenzVec: true,
+      showLabels: true,
+      hudVisible: true,
+      controlsVisible: true,
+      conceptMinimized: false
+    };
+
+    const COIL_CENTER_X = 1.6;
+    const scopeHistoryFlux = new Array(140).fill(0);
+    const scopeHistoryEmf = new Array(140).fill(0);
+
+    let cameraLerpTarget = null;
+    let controlsLerpTarget = null;
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, WHITE STUDIO BACKGROUND & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#f8fafc');
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(0.5, 3.2, 13.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 28.0;
+
+    controls.addEventListener('start', () => {
+      cameraLerpTarget = null;
+      controlsLerpTarget = null;
+    });
+
+    // Studio Lighting
+    scene.add(new THREE.AmbientLight('#ffffff', 1.65));
+    const dirLight1 = new THREE.DirectionalLight('#ffffff', 1.4);
+    dirLight1.position.set(6, 12, 10);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight('#e0f2fe', 0.85);
+    dirLight2.position.set(-8, -5, 8);
+    scene.add(dirLight2);
+
+    // Subtle Studio Bench Grid
+    const studioGrid = new THREE.GridHelper(28, 28, '#cbd5e1', '#e2e8f0');
+    studioGrid.position.y = -3.4;
+    scene.add(studioGrid);
+
+    // =========================================================================
+    // 3. HELPER BUILDERS (3D ARROWS & CURVED FIELD LINES)
+    // =========================================================================
+    function createVectorArrow(colorHex) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.25,
+        roughness: 0.25
+      });
+      const shaftGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 16);
+      shaftGeo.translate(0, 0.5, 0);
+      const shaft = new THREE.Mesh(shaftGeo, mat);
+
+      const headGeo = new THREE.ConeGeometry(0.16, 0.36, 20);
+      const head = new THREE.Mesh(headGeo, mat);
+
+      group.add(shaft, head);
+      return { group, shaft, head, mat };
+    }
+
+    function setVectorArrow(arrowObj, origin, dirVec, length, visible = true, colorHex = null) {
+      arrowObj.group.visible = visible && length > 0.08;
+      if (!arrowObj.group.visible) return;
+      if (colorHex) {
+        arrowObj.mat.color.set(colorHex);
+        arrowObj.mat.emissive.set(colorHex);
+      }
+      arrowObj.group.position.copy(origin);
+      arrowObj.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirVec.clone().normalize());
+      const headLen = Math.min(0.36, length * 0.42);
+      const shaftLen = Math.max(0.02, length - headLen);
+      arrowObj.shaft.scale.set(1, shaftLen, 1);
+      arrowObj.head.scale.set(1, headLen / 0.36, 1);
+      arrowObj.head.position.y = shaftLen + headLen * 0.5;
+    }
+
+    // =========================================================================
+    // 4. MODE 1 & 2 SCENE GROUP: BAR MAGNET + COPPER COIL + GALVANOMETER
+    // =========================================================================
+    const inductionGroup = new THREE.Group();
+    scene.add(inductionGroup);
+
+    // Guide Track Rail along X
+    const trackRail = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.05, 0.05, 13.0, 16),
+      new THREE.MeshStandardMaterial({ color: '#94a3b8', metalness: 0.6, roughness: 0.3 })
+    );
+    trackRail.rotation.z = Math.PI / 2;
+    trackRail.position.set(-1.5, -1.55, 0);
+    inductionGroup.add(trackRail);
+
+    // --- 3D BAR MAGNET ---
+    const magnetGroup = new THREE.Group();
+    const magHalfLen = 1.35;
+    const redMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.28, metalness: 0.15 });
+    const blueMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.28, metalness: 0.15 });
+
+    const poleRightMesh = new THREE.Mesh(new THREE.BoxGeometry(magHalfLen, 0.78, 0.78), redMat);
+    poleRightMesh.position.x = magHalfLen / 2;
+    const poleLeftMesh = new THREE.Mesh(new THREE.BoxGeometry(magHalfLen, 0.78, 0.78), blueMat);
+    poleLeftMesh.position.x = -magHalfLen / 2;
+
+    const magCollar = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.81, 0.81),
+      new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.3 })
+    );
+    magnetGroup.add(poleRightMesh, poleLeftMesh, magCollar);
+
+    // 3D Magnetic Field Lines around Bar Magnet
+    const bFieldGroup = new THREE.Group();
+    const bLineMat = new THREE.LineBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.52 });
+    const bCones = [];
+    const coneGeo = new THREE.ConeGeometry(0.08, 0.22, 12);
+    const coneMat = new THREE.MeshBasicMaterial({ color: '#0284c7' });
+
+    [-1.45, -0.95, 0.95, 1.45].forEach((ySpread) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(1.35, ySpread * 0.16, 0),
+        new THREE.Vector3(2.55, ySpread * 0.65, 0),
+        new THREE.Vector3(0.0, ySpread * 1.18, 0),
+        new THREE.Vector3(-2.55, ySpread * 0.65, 0),
+        new THREE.Vector3(-1.35, ySpread * 0.16, 0)
+      ]);
+      const pts = curve.getPoints(48);
+      bFieldGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), bLineMat));
+
+      const cone = new THREE.Mesh(coneGeo, coneMat);
+      cone.position.set(0, ySpread * 1.18, 0);
+      bFieldGroup.add(cone);
+      bCones.push(cone);
+    });
+
+    // Axial center B-field line shooting through the coil
+    const axisBLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(-4.2, 0, 0),
+        new THREE.Vector3(5.2, 0, 0)
+      ]),
+      new THREE.LineDashedMaterial({ color: '#0284c7', dashSize: 0.25, gapSize: 0.15, transparent: true, opacity: 0.65 })
+    );
+    axisBLine.computeLineDistances();
+    bFieldGroup.add(axisBLine);
+    magnetGroup.add(bFieldGroup);
+    inductionGroup.add(magnetGroup);
+
+    // --- 3D COPPER SOLENOID COIL ---
+    const coilGroup = new THREE.Group();
+    coilGroup.position.set(COIL_CENTER_X, 0, 0);
+
+    // Translucent Acrylic Core Bobbin
+    const bobbinMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.16, 1.16, 2.3, 36, 1, true),
+      new THREE.MeshPhysicalMaterial({
+        color: '#e0f2fe',
+        transparent: true,
+        opacity: 0.24,
+        roughness: 0.15,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    bobbinMesh.rotation.z = Math.PI / 2;
+    coilGroup.add(bobbinMesh);
+
+    // Copper Windings (Torus Rings)
+    const copperRingsGroup = new THREE.Group();
+    const copperMat = new THREE.MeshStandardMaterial({
+      color: '#d97706',
+      metalness: 0.78,
+      roughness: 0.22
+    });
+    function buildCoilWindings(turnsCount) {
+      while (copperRingsGroup.children.length > 0) {
+        copperRingsGroup.remove(copperRingsGroup.children[0]);
+      }
+      const visualRings = Math.min(22, Math.max(6, Math.round(turnsCount / 10)));
+      const span = 2.0;
+      for (let i = 0; i < visualRings; i++) {
+        const xOff = -span / 2 + (span * i) / (visualRings - 1);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.055, 14, 42), copperMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.x = xOff;
+        copperRingsGroup.add(ring);
+      }
+    }
+    buildCoilWindings(state.coilTurns);
+    coilGroup.add(copperRingsGroup);
+
+    // Induced Magnetic Face Glow Disc (Left face of coil facing magnet: Red = N, Blue = S)
+    const inducedFaceDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.14, 36),
+      new THREE.MeshBasicMaterial({
+        color: '#9333ea',
+        transparent: true,
+        opacity: 0.0,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    inducedFaceDisc.rotation.y = Math.PI / 2;
+    inducedFaceDisc.position.x = -1.16;
+    coilGroup.add(inducedFaceDisc);
+
+    // Animated Current Charge Beads orbiting the coil windings
+    const CURRENT_BEADS = 18;
+    const currentBeads = [];
+    const beadGeo = new THREE.SphereGeometry(0.085, 12, 12);
+    const beadMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+    for (let i = 0; i < CURRENT_BEADS; i++) {
+      const m = new THREE.Mesh(beadGeo, beadMat);
+      coilGroup.add(m);
+      currentBeads.push({
+        mesh: m,
+        angle: (i / CURRENT_BEADS) * Math.PI * 2,
+        xOff: ((i % 6) - 2.5) * 0.34
+      });
+    }
+    inductionGroup.add(coilGroup);
+
+    // --- 3D ANALOG CENTER-ZERO GALVANOMETER ---
+    const galvGroup = new THREE.Group();
+    galvGroup.position.set(COIL_CENTER_X, -2.55, 0);
+
+    const galvCase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.78, 0.78, 0.32, 32),
+      new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.5 })
+    );
+    galvCase.rotation.x = Math.PI / 2;
+
+    const galvDial = new THREE.Mesh(
+      new THREE.CircleGeometry(0.68, 32),
+      new THREE.MeshBasicMaterial({ color: '#ffffff' })
+    );
+    galvDial.position.z = 0.17;
+
+    // Scale ticks (-, 0, +)
+    const galvZeroTick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.03, 0.16, 0.01),
+      new THREE.MeshBasicMaterial({ color: '#0f172a' })
+    );
+    galvZeroTick.position.set(0, 0.52, 0.18);
+
+    // Rotating Red Needle
+    const galvNeedlePivot = new THREE.Group();
+    galvNeedlePivot.position.set(0, -0.22, 0.19);
+    const needleMesh = new THREE.Mesh(
+      new THREE.ConeGeometry(0.045, 0.72, 12),
+      new THREE.MeshBasicMaterial({ color: '#dc2626' })
+    );
+    needleMesh.position.y = 0.34;
+    galvNeedlePivot.add(needleMesh);
+
+    // Connecting copper wires from coil bottom to galvanometer
+    const wire1 = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1.35, 10),
+      copperMat
+    );
+    wire1.position.set(-0.45, 0.95, 0);
+    const wire2 = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.03, 0.03, 1.35, 10),
+      copperMat
+    );
+    wire2.position.set(0.45, 0.95, 0);
+
+    galvGroup.add(galvCase, galvDial, galvZeroTick, galvNeedlePivot, wire1, wire2);
+    inductionGroup.add(galvGroup);
+
+    // Lenz's Law 3D Force / Velocity Arrows
+    const lenzForceArrow = createVectorArrow('#059669'); // Emerald Green opposing force on magnet
+    const magVelArrow = createVectorArrow('#dc2626');    // Crimson Red magnet velocity vector
+    inductionGroup.add(lenzForceArrow.group, magVelArrow.group);
+
+    // =========================================================================
+    // 5. MODE 3 SCENE GROUP: 3D AC GENERATOR (N-S MAGNETS, ARMATURE, SLIP RINGS)
+    // =========================================================================
+    const generatorGroup = new THREE.Group();
+    generatorGroup.visible = false;
+    scene.add(generatorGroup);
+
+    // Left North Pole Magnet & Right South Pole Magnet
+    const poleN = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 2.8, 3.0),
+      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 })
+    );
+    poleN.position.set(-3.4, 0, 0);
+
+    const poleS = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 2.8, 3.0),
+      new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.3 })
+    );
+    poleS.position.set(3.4, 0, 0);
+    generatorGroup.add(poleN, poleS);
+
+    // Uniform Horizontal Magnetic Field Lines (N -> S along +x)
+    const genBGroup = new THREE.Group();
+    for (let y = -0.95; y <= 0.95; y += 0.475) {
+      for (let z = -0.8; z <= 0.8; z += 0.8) {
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-2.65, y, z),
+            new THREE.Vector3(2.65, y, z)
+          ]),
+          new THREE.LineBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.45 })
+        );
+        const arrow = new THREE.Mesh(coneGeo, coneMat);
+        arrow.rotation.z = -Math.PI / 2;
+        arrow.position.set(0, y, z);
+        genBGroup.add(line, arrow);
+      }
+    }
+    generatorGroup.add(genBGroup);
+
+    // Rotating Rectangular Copper Armature Coil (ABCD) around Z-axis
+    const armaturePivot = new THREE.Group();
+    const armW = 2.6; // width along X when theta = 0
+    const armL = 2.6; // length along Z
+
+    const armMat = new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.8, roughness: 0.2 });
+    const sideAB = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, armL, 16), armMat);
+    sideAB.rotation.x = Math.PI / 2;
+    sideAB.position.set(-armW / 2, 0, 0);
+
+    const sideCD = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, armL, 16), armMat);
+    sideCD.rotation.x = Math.PI / 2;
+    sideCD.position.set(armW / 2, 0, 0);
+
+    const sideBC = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, armW, 16), armMat);
+    sideBC.rotation.z = Math.PI / 2;
+    sideBC.position.set(0, 0, -armL / 2);
+
+    const sideDALeft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, armW * 0.36, 16), armMat);
+    sideDALeft.rotation.z = Math.PI / 2;
+    sideDALeft.position.set(-armW * 0.32, 0, armL / 2);
+
+    const sideDARight = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, armW * 0.36, 16), armMat);
+    sideDARight.rotation.z = Math.PI / 2;
+    sideDARight.position.set(armW * 0.32, 0, armL / 2);
+
+    // Translucent Armature Area Plane
+    const armAreaPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(armW, armL),
+      new THREE.MeshBasicMaterial({
+        color: '#fef08a',
+        transparent: true,
+        opacity: 0.25,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      })
+    );
+    armAreaPlane.rotation.x = Math.PI / 2;
+
+    // Area Normal Vector (n_hat) perpendicular to coil plane (+Y in local frame)
+    const normalVecArrow = createVectorArrow('#059669');
+    setVectorArrow(normalVecArrow, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), 1.75, true);
+
+    // Induced Current Arrows along sides AB and CD (Fleming's Right-Hand Rule)
+    const currArrowAB = createVectorArrow('#9333ea');
+    const currArrowCD = createVectorArrow('#9333ea');
+
+    // Shafts & Slip Rings R1, R2 along +Z
+    const ring1 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.065, 14, 32),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.85, roughness: 0.2 })
+    );
+    ring1.position.set(0, 0, armL / 2 + 0.65);
+
+    const ring2 = new THREE.Mesh(
+      new THREE.TorusGeometry(0.36, 0.065, 14, 32),
+      new THREE.MeshStandardMaterial({ color: '#f59e0b', metalness: 0.85, roughness: 0.2 })
+    );
+    ring2.position.set(0, 0, armL / 2 + 1.15);
+
+    armaturePivot.add(
+      sideAB, sideCD, sideBC, sideDALeft, sideDARight,
+      armAreaPlane, normalVecArrow.group, currArrowAB.group, currArrowCD.group,
+      ring1, ring2
+    );
+    generatorGroup.add(armaturePivot);
+
+    // Stationary Carbon Brushes B1, B2 + External Load Bulb
+    const brushMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const brush1 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.22), brushMat);
+    brush1.position.set(-0.46, 0, armL / 2 + 0.65);
+    const brush2 = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.22), brushMat);
+    brush2.position.set(0.46, 0, armL / 2 + 1.15);
+
+    // Glowing AC Load Bulb connected to brushes
+    const bulbGroup = new THREE.Group();
+    bulbGroup.position.set(0, -1.55, armL / 2 + 0.9);
+    const bulbGlassMat = new THREE.MeshStandardMaterial({
+      color: '#fef08a',
+      emissive: '#f59e0b',
+      emissiveIntensity: 0.8,
+      transparent: true,
+      opacity: 0.9
+    });
+    const bulbGlass = new THREE.Mesh(new THREE.SphereGeometry(0.36, 24, 24), bulbGlassMat);
+    const bulbBase = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.18, 0.18, 0.26, 16),
+      new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.8 })
+    );
+    bulbBase.position.y = -0.36;
+    bulbGroup.add(bulbGlass, bulbBase);
+
+    generatorGroup.add(brush1, brush2, bulbGroup);
+
+    // =========================================================================
+    // 6. DOM REFERENCES & 3D LABEL ANCHORS
+    // =========================================================================
+    const dom = {
+      modeFaraday: document.getElementById('mode-faraday'),
+      modeLenz: document.getElementById('mode-lenz'),
+      modeGenerator: document.getElementById('mode-generator'),
+
+      toggleHudBtn: document.getElementById('toggle-hud-btn'),
+      toggleControlsBtn: document.getElementById('toggle-controls-btn'),
+      formulaHud: document.getElementById('formula-hud'),
+      controlSidebar: document.getElementById('control-sidebar'),
+
+      conceptTileHeader: document.getElementById('concept-tile-header'),
+      conceptTileTitle: document.getElementById('concept-tile-title'),
+      toggleConceptBtn: document.getElementById('toggle-concept-btn'),
+      conceptTileBody: document.getElementById('concept-tile-body'),
+      selfExplainBox: document.getElementById('self-explain-box'),
+      scopeCanvas: document.getElementById('scope-canvas'),
+
+      hudFaradayLenz: document.getElementById('hud-faraday-lenz'),
+      hudGenerator: document.getElementById('hud-generator'),
+
+      emiStateBadge: document.getElementById('emi-state-badge'),
+      emiStateTitle: document.getElementById('emi-state-title'),
+      emiStateSub: document.getElementById('emi-state-sub'),
+      faradayLiveEq: document.getElementById('faraday-live-eq'),
+      lenzLiveDesc: document.getElementById('lenz-live-desc'),
+      hudFluxVal: document.getElementById('hud-flux-val'),
+      hudEmfVal: document.getElementById('hud-emf-val'),
+      hudCurrVal: document.getElementById('hud-curr-val'),
+
+      genStateBadge: document.getElementById('gen-state-badge'),
+      genStateTitle: document.getElementById('gen-state-title'),
+      genPeakBadge: document.getElementById('gen-peak-badge'),
+      genLiveEq: document.getElementById('gen-live-eq'),
+      genFlemingDesc: document.getElementById('gen-fleming-desc'),
+      hudGenAngle: document.getElementById('hud-gen-angle'),
+      hudGenFlux: document.getElementById('hud-gen-flux'),
+      hudGenEmf: document.getElementById('hud-gen-emf'),
+
+      controlsFaradayLenz: document.getElementById('controls-faraday-lenz'),
+      controlsGenerator: document.getElementById('controls-generator'),
+
+      sliderMagX: document.getElementById('slider-mag-x'),
+      valMagX: document.getElementById('val-mag-x'),
+      btnOscillate: document.getElementById('btn-oscillate'),
+      btnFlipPoles: document.getElementById('btn-flip-poles'),
+      btnPushIn: document.getElementById('btn-push-in'),
+      btnPullOut: document.getElementById('btn-pull-out'),
+      sliderTurns: document.getElementById('slider-turns'),
+      valTurns: document.getElementById('val-turns'),
+      sliderBStrength: document.getElementById('slider-b-strength'),
+      valBStrength: document.getElementById('val-b-strength'),
+
+      btnGenPlay: document.getElementById('btn-gen-play'),
+      btnGenStep90: document.getElementById('btn-gen-step90'),
+      sliderOmega: document.getElementById('slider-omega'),
+      valOmega: document.getElementById('val-omega'),
+      sliderGenB: document.getElementById('slider-gen-b'),
+      valGenB: document.getElementById('val-gen-b'),
+      sliderGenN: document.getElementById('slider-gen-n'),
+      valGenN: document.getElementById('val-gen-n'),
+
+      chkBField: document.getElementById('chk-bfield'),
+      chkCurrent: document.getElementById('chk-current'),
+      chkLenzArrows: document.getElementById('chk-lenz-arrows'),
+      chkLabels: document.getElementById('chk-labels'),
+
+      // Labels
+      lblMagN: document.getElementById('label-mag-n'),
+      lblMagS: document.getElementById('label-mag-s'),
+      lblCoil: document.getElementById('label-coil'),
+      lblGalv: document.getElementById('label-galv'),
+      lblLenzFace: document.getElementById('label-lenz-face'),
+      lblForce: document.getElementById('label-force'),
+
+      lblGenN: document.getElementById('label-gen-n'),
+      lblGenS: document.getElementById('label-gen-s'),
+      lblArmature: document.getElementById('label-armature'),
+      lblNormalVec: document.getElementById('label-normal-vec'),
+      lblSlipRings: document.getElementById('label-slip-rings')
+    };
+
+    const scopeCtx = dom.scopeCanvas.getContext('2d');
+
+    const anchors = {
+      magN: new THREE.Vector3(),
+      magS: new THREE.Vector3(),
+      coil: new THREE.Vector3(COIL_CENTER_X, 1.55, 0),
+      galv: new THREE.Vector3(COIL_CENTER_X, -3.55, 0),
+      lenzFace: new THREE.Vector3(COIL_CENTER_X - 1.25, 1.45, 0),
+      force: new THREE.Vector3(),
+      genN: new THREE.Vector3(-3.4, 1.75, 0),
+      genS: new THREE.Vector3(3.4, 1.75, 0),
+      armature: new THREE.Vector3(0, 1.75, 0),
+      normalVec: new THREE.Vector3(),
+      slipRings: new THREE.Vector3(0, 0.85, 2.2)
+    };
+
+    const labelVis = {
+      magN: false, magS: false, coil: false, galv: false, lenzFace: false, force: false,
+      genN: false, genS: false, armature: false, normalVec: false, slipRings: false
+    };
+
+    // =========================================================================
+    // 7. LIVE OSCILLOSCOPE GRAPH DRAWER (FLUX Φ & EMF ε)
+    // =========================================================================
+    function drawScopeGraph() {
+      const w = dom.scopeCanvas.width;
+      const h = dom.scopeCanvas.height;
+      scopeCtx.clearRect(0, 0, w, h);
+
+      // Subtle dark grid
+      scopeCtx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      scopeCtx.lineWidth = 1;
+      for (let x = 0; x <= w; x += 28) {
+        scopeCtx.beginPath(); scopeCtx.moveTo(x, 0); scopeCtx.lineTo(x, h); scopeCtx.stroke();
+      }
+      scopeCtx.beginPath(); scopeCtx.moveTo(0, h / 2); scopeCtx.lineTo(w, h / 2); scopeCtx.stroke();
+
+      // Plot Flux Φ(t) in Sky Blue
+      scopeCtx.strokeStyle = '#38bdf8';
+      scopeCtx.lineWidth = 2;
+      scopeCtx.beginPath();
+      for (let i = 0; i < scopeHistoryFlux.length; i++) {
+        const x = (i / (scopeHistoryFlux.length - 1)) * w;
+        const y = h / 2 - scopeHistoryFlux[i] * (h * 0.36);
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+
+      // Plot Induced EMF ε(t) in Vibrant Amber
+      scopeCtx.strokeStyle = '#fbbf24';
+      scopeCtx.lineWidth = 2.4;
+      scopeCtx.beginPath();
+      for (let i = 0; i < scopeHistoryEmf.length; i++) {
+        const x = (i / (scopeHistoryEmf.length - 1)) * w;
+        const y = h / 2 - scopeHistoryEmf[i] * (h * 0.38);
+        if (i === 0) scopeCtx.moveTo(x, y);
+        else scopeCtx.lineTo(x, y);
+      }
+      scopeCtx.stroke();
+    }
+
+    // =========================================================================
+    // 8. PHYSICS COMPUTATION & 3D SYNC: FARADAY'S & LENZ'S LAW (MODES 1 & 2)
+    // =========================================================================
+    function computeMagneticFlux(xPos) {
+      // Dipole-like Gaussian flux linkage peaking when magnet center reaches COIL_CENTER_X
+      const dist = xPos - COIL_CENTER_X;
+      const sign = state.northRight ? 1 : -1;
+      // Flux in Weber (mWb scale for realistic classroom numbers)
+      return sign * state.magStrength * 0.008 * Math.exp(-(dist * dist) / 4.8);
+    }
+
+    function updateFaradayAndLenz(dt) {
+      inductionGroup.visible = true;
+      generatorGroup.visible = false;
+
+      labelVis.genN = labelVis.genS = labelVis.armature = labelVis.normalVec = labelVis.slipRings = false;
+
+      // Update magnet motion from Auto-Oscillation or Thrust Impulse
+      if (state.autoOscillate) {
+        state.oscPhase += dt * 2.6;
+        state.magX = -2.2 + 3.2 * Math.sin(state.oscPhase);
+      } else if (Math.abs(state.impulseVel) > 0.02) {
+        state.magX += state.impulseVel * dt;
+        state.impulseVel *= 0.94;
+        if (state.magX > 1.55) { state.magX = 1.55; state.impulseVel = 0; }
+        if (state.magX < -6.1) { state.magX = -6.1; state.impulseVel = 0; }
+      }
+
+      // Compute velocity dx/dt
+      const rawVel = dt > 0 ? (state.magX - state.prevMagX) / dt : 0;
+      state.magVel = state.magVel * 0.72 + rawVel * 0.28; // smooth velocity for slider dragging
+      state.prevMagX = state.magX;
+
+      dom.sliderMagX.value = state.magX;
+      dom.valMagX.textContent = `${state.magX.toFixed(2)} cm`;
+      dom.valTurns.textContent = `${state.coilTurns} turns`;
+      dom.valBStrength.textContent = `${state.magStrength.toFixed(2)} T`;
+
+      // Magnet orientation & pole colors
+      magnetGroup.position.x = state.magX;
+      bFieldGroup.visible = state.showBField;
+      if (state.northRight) {
+        poleRightMesh.material = redMat;
+        poleLeftMesh.material = blueMat;
+        bCones.forEach((c) => (c.rotation.z = Math.PI / 2)); // points left along top return loop
+        anchors.magN.set(state.magX + 0.72, 0.75, 0);
+        anchors.magS.set(state.magX - 0.72, 0.75, 0);
+      } else {
+        poleRightMesh.material = blueMat;
+        poleLeftMesh.material = redMat;
+        bCones.forEach((c) => (c.rotation.z = -Math.PI / 2));
+        anchors.magN.set(state.magX - 0.72, 0.75, 0);
+        anchors.magS.set(state.magX + 0.72, 0.75, 0);
+      }
+
+      // Flux Φ(x) and Faraday's Law: ε = -N * (dΦ/dx) * (dx/dt)
+      const flux = computeMagneticFlux(state.magX);
+      const eps = 0.002;
+      const dFluxDx = (computeMagneticFlux(state.magX + eps) - computeMagneticFlux(state.magX - eps)) / (2 * eps);
+      const dFluxDt = dFluxDx * state.magVel;
+      const emf = -state.coilTurns * dFluxDt;
+      const current = emf / state.coilResistance;
+
+      // Push normalized samples to oscilloscope
+      scopeHistoryFlux.push(Math.max(-1, Math.min(1, flux / 0.012)));
+      scopeHistoryFlux.shift();
+      scopeHistoryEmf.push(Math.max(-1, Math.min(1, emf / 3.5)));
+      scopeHistoryEmf.shift();
+      drawScopeGraph();
+
+      // Galvanometer Needle Deflection
+      const targetAngle = Math.max(-0.95, Math.min(0.95, -emf * 0.35));
+      galvNeedlePivot.rotation.z += (targetAngle - galvNeedlePivot.rotation.z) * 0.25;
+
+      // Orbiting Current Beads around Coil
+      const isMoving = Math.abs(emf) > 0.03;
+      currentBeads.forEach((b) => {
+        b.mesh.visible = state.showCurrent && isMoving;
+        if (b.mesh.visible) {
+          b.angle += emf * dt * 2.4;
+          b.mesh.position.set(b.xOff, Math.cos(b.angle) * 1.24, Math.sin(b.angle) * 1.24);
+        }
+      });
+
+      // Lenz's Law Face Polarity & Opposing Force Vector
+      const facingPoleName = state.northRight ? 'North (N)' : 'South (S)';
+      const approaching = state.magVel > 0.08 && state.magX < COIL_CENTER_X;
+      const receding = state.magVel < -0.08 && state.magX < COIL_CENTER_X;
+
+      let inducedPoleText = 'Neutral (No Motion)';
+      let forceDir = 0;
+
+      if (approaching) {
+        // Lenz's Law: Opposes approach by inducing SAME polarity on left face -> Repulsion (-x)
+        inducedPoleText = state.northRight ? 'Induced North (Repels N)' : 'Induced South (Repels S)';
+        inducedFaceDisc.material.color.set(state.northRight ? '#dc2626' : '#2563eb');
+        inducedFaceDisc.material.opacity = Math.min(0.55, Math.abs(emf) * 0.25);
+        forceDir = -1;
+      } else if (receding) {
+        // Lenz's Law: Opposes withdrawal by inducing OPPOSITE polarity -> Attraction (+x)
+        inducedPoleText = state.northRight ? 'Induced South (Attracts N)' : 'Induced North (Attracts S)';
+        inducedFaceDisc.material.color.set(state.northRight ? '#2563eb' : '#dc2626');
+        inducedFaceDisc.material.opacity = Math.min(0.55, Math.abs(emf) * 0.25);
+        forceDir = 1;
+      } else {
+        inducedFaceDisc.material.opacity = 0.0;
+      }
+
+      // 3D Velocity & Opposing Lenz Force Vectors
+      const showVecs = state.showLenzVec && Math.abs(state.magVel) > 0.08;
+      setVectorArrow(
+        magVelArrow,
+        new THREE.Vector3(state.magX, 1.15, 0),
+        new THREE.Vector3(Math.sign(state.magVel), 0, 0),
+        Math.min(1.8, Math.abs(state.magVel) * 0.45),
+        showVecs
+      );
+      setVectorArrow(
+        lenzForceArrow,
+        new THREE.Vector3(state.magX, -1.05, 0),
+        new THREE.Vector3(forceDir || 1, 0, 0),
+        forceDir !== 0 ? Math.min(1.8, Math.abs(emf) * 0.55) : 0,
+        showVecs && forceDir !== 0
+      );
+      anchors.force.set(state.magX, -1.45, 0);
+
+      // Update HUD Readouts & Self-Explanation Text
+      dom.hudFluxVal.textContent = `${(flux * 1000).toFixed(2)} mWb`;
+      dom.hudEmfVal.textContent = `${emf >= 0 ? '+' : ''}${emf.toFixed(2)} V`;
+      dom.hudCurrVal.textContent = `${current >= 0 ? '+' : ''}${current.toFixed(2)} A`;
+      dom.faradayLiveEq.textContent = `ε = -${state.coilTurns} × (${(dFluxDt * 1000).toFixed(1)} mWb/s) = ${emf >= 0 ? '+' : ''}${emf.toFixed(2)} V`;
+      dom.lenzLiveDesc.textContent = `Induced Current: ${current.toFixed(2)} A | ${inducedPoleText}`;
+      dom.lblLenzFace.textContent = inducedPoleText;
+
+      dom.emiStateBadge.className = 'w-full px-3 py-1.5 rounded-xl border text-xs font-extrabold flex items-center justify-between gap-2';
+      if (approaching) {
+        dom.emiStateBadge.classList.add('bg-red-100', 'border-red-400', 'text-red-900');
+        dom.emiStateTitle.textContent = `Magnet Approaching → Repulsive Opposition`;
+        dom.emiStateSub.textContent = `ε = ${emf.toFixed(2)} V`;
+        dom.selfExplainBox.innerHTML = state.mode === 'lenz'
+          ? `<strong>Lenz's Law in Action:</strong> Because the <strong>${facingPoleName}</strong> pole is moving <em>toward</em> the coil, the coil induces a <strong>${facingPoleName}</strong> face to <strong>repel</strong> it! Mechanical work done against this repulsion converts into electrical energy.`
+          : `<strong>Faraday's Law:</strong> Magnetic flux through the ${state.coilTurns}-turn coil is <strong>increasing</strong> (dΦ/dt > 0). Faster motion produces a larger induced EMF (ε = -N dΦ/dt).`;
+      } else if (receding) {
+        dom.emiStateBadge.classList.add('bg-emerald-100', 'border-emerald-400', 'text-emerald-900');
+        dom.emiStateTitle.textContent = `Magnet Receding → Attractive Opposition`;
+        dom.emiStateSub.textContent = `ε = ${emf >= 0 ? '+' : ''}${emf.toFixed(2)} V`;
+        dom.selfExplainBox.innerHTML = state.mode === 'lenz'
+          ? `<strong>Lenz's Law in Action:</strong> Because the <strong>${facingPoleName}</strong> pole is moving <em>away</em>, the coil induces the <strong>opposite pole</strong> to <strong>attract</strong> it and oppose the drop in flux!`
+          : `<strong>Faraday's Law:</strong> Magnetic flux is <strong>decreasing</strong> (dΦ/dt < 0), reversing the sign of induced EMF and deflecting the galvanometer needle in the opposite direction!`;
+      } else {
+        dom.emiStateBadge.classList.add('bg-slate-100', 'border-slate-300', 'text-slate-800');
+        dom.emiStateTitle.textContent = `Stationary Magnet (dΦ/dt = 0)`;
+        dom.emiStateSub.textContent = `ε = 0.00 V`;
+        dom.selfExplainBox.innerHTML = state.mode === 'lenz'
+          ? `<strong>Lenz's Law:</strong> Click <em>"Thrust Magnet In"</em> or <em>"Pull Magnet Out"</em> to see how the coil creates an opposing magnetic pole to resist any change in flux.`
+          : `<strong>Faraday's First Law:</strong> Even though the magnet creates a strong static field, <strong>zero EMF</strong> is induced unless the flux linked with the coil <em>changes with time</em>.`;
+      }
+
+      // Label visibility flags
+      labelVis.magN = state.showLabels;
+      labelVis.magS = state.showLabels;
+      labelVis.coil = state.showLabels;
+      labelVis.galv = state.showLabels;
+      labelVis.lenzFace = state.showLabels && (approaching || receding);
+      labelVis.force = state.showLabels && showVecs && forceDir !== 0;
+    }
+
+    // =========================================================================
+    // 9. PHYSICS COMPUTATION & 3D SYNC: AC GENERATOR (MODE 3)
+    // =========================================================================
+    function updateACGenerator(dt) {
+      inductionGroup.visible = false;
+      generatorGroup.visible = true;
+
+      labelVis.magN = labelVis.magS = labelVis.coil = labelVis.galv = labelVis.lenzFace = labelVis.force = false;
+
+      if (state.genPlaying) {
+        state.genAngle = (state.genAngle + state.genOmega * dt) % (Math.PI * 2);
+      }
+
+      dom.valOmega.textContent = `${state.genOmega.toFixed(1)} rad/s`;
+      dom.valGenB.textContent = `${state.genB.toFixed(2)} T`;
+      dom.valGenN.textContent = `${state.genTurns} turns`;
+
+      // Rotate armature around Z-axis
+      // At genAngle = 0: coil plane is horizontal (parallel to B along +X), so Area Normal (+Y) is perpendicular to B?
+      // Let's align theta = angle between Area Normal (n_hat) and Magnetic Field B (+X):
+      // At genAngle = 0: rotation.z = -PI/2 puts local +Y normal pointing along +X (parallel to B -> Max Flux, Zero EMF)!
+      armaturePivot.rotation.z = -Math.PI / 2 + state.genAngle;
+      genBGroup.visible = state.showBField;
+      normalVecArrow.group.visible = state.showLenzVec;
+
+      const theta = state.genAngle;
+      const deg = ((theta * 180) / Math.PI) % 360;
+      const phiMax = state.genTurns * state.genB * state.genArea; // N B A
+      const eps0 = phiMax * state.genOmega;                       // N B A omega
+
+      const instFlux = phiMax * Math.cos(theta);
+      const instEmf = eps0 * Math.sin(theta);
+
+      // Update Oscilloscope
+      scopeHistoryFlux.push(Math.cos(theta));
+      scopeHistoryFlux.shift();
+      scopeHistoryEmf.push(Math.sin(theta));
+      scopeHistoryEmf.shift();
+      drawScopeGraph();
+
+      // Update Bulb Brightness proportional to instantaneous power P ~ sin^2(theta)
+      const powerFactor = Math.sin(theta) * Math.sin(theta);
+      bulbGlassMat.emissiveIntensity = 0.15 + powerFactor * 1.65;
+      bulbGlass.scale.setScalar(1.0 + powerFactor * 0.12);
+
+      // Induced Current Arrows along sides AB and CD (Fleming's Right-Hand Rule)
+      const sinVal = Math.sin(theta);
+      const showGenCurr = state.showCurrent && Math.abs(sinVal) > 0.08;
+      const dirSign = sinVal >= 0 ? 1 : -1;
+      const arrowLen = Math.min(1.5, Math.abs(sinVal) * 1.45);
+      setVectorArrow(currArrowAB, new THREE.Vector3(-armW / 2, 0, -dirSign * 0.7), new THREE.Vector3(0, 0, dirSign), arrowLen, showGenCurr);
+      setVectorArrow(currArrowCD, new THREE.Vector3(armW / 2, 0, dirSign * 0.7), new THREE.Vector3(0, 0, -dirSign), arrowLen, showGenCurr);
+
+      // Update HUD
+      dom.genPeakBadge.textContent = `ε₀ = NBAω = ${eps0.toFixed(2)} V`;
+      dom.genLiveEq.textContent = `ε = ${eps0.toFixed(2)} × sin(${deg.toFixed(0)}°) = ${instEmf >= 0 ? '+' : ''}${instEmf.toFixed(2)} V`;
+      dom.hudGenAngle.textContent = `${deg.toFixed(0)}°`;
+      dom.hudGenFlux.textContent = `${instFlux >= 0 ? '+' : ''}${instFlux.toFixed(3)} Wb`;
+      dom.hudGenEmf.textContent = `${instEmf >= 0 ? '+' : ''}${instEmf.toFixed(2)} V`;
+
+      if (Math.abs(sinVal) < 0.12) {
+        dom.genStateTitle.textContent = `Zero-Crossing (Coil ⊥ to B → Max Flux, Zero EMF)`;
+        dom.genFlemingDesc.textContent = `Current Reversing Polarity at Slip Rings R₁, R₂`;
+        dom.selfExplainBox.innerHTML = `<strong>At θ = ${deg.toFixed(0)}°:</strong> The coil plane is perpendicular to <strong>B</strong>, so flux linkage <strong>Φ = NBA cos θ</strong> is maximum, but its rate of change <strong>dΦ/dt = 0</strong> → Bulb dims momentarily as AC reverses direction!`;
+      } else if (Math.abs(sinVal) > 0.92) {
+        dom.genStateTitle.textContent = `Peak AC Output (Coil ∥ to B → Zero Flux, Max EMF)`;
+        dom.genFlemingDesc.textContent = `Sides AB & CD cut B-lines perpendicularly (Max ε₀)`;
+        dom.selfExplainBox.innerHTML = `<strong>Peak EMF at θ = ${deg.toFixed(0)}°:</strong> Arms AB and CD move perpendicular to the magnetic field lines, cutting flux at the <strong>maximum rate</strong> (ε = ±NBAω) and lighting the bulb at peak brightness!`;
+      } else {
+        dom.genStateTitle.textContent = `AC Generator Rotating (ε = ε₀ sin ωt)`;
+        dom.genFlemingDesc.textContent = sinVal > 0 ? `Half-Cycle (+): Current A → B → C → D` : `Half-Cycle (-): Current D → C → B → A`;
+        dom.selfExplainBox.innerHTML = `<strong>AC Principle:</strong> Slip rings <strong>R₁ &amp; R₂</strong> maintain continuous sliding contact with carbon brushes, delivering a smooth sinusoidal alternating voltage <strong>ε = NBAω sin(ωt)</strong>.`;
+      }
+
+      // Normal vector label anchor
+      const worldNormal = new THREE.Vector3(Math.cos(theta), Math.sin(theta), 0).multiplyScalar(2.05);
+      anchors.normalVec.copy(worldNormal);
+
+      labelVis.genN = state.showLabels;
+      labelVis.genS = state.showLabels;
+      labelVis.armature = state.showLabels;
+      labelVis.normalVec = state.showLabels && state.showLenzVec;
+      labelVis.slipRings = state.showLabels;
+    }
+
+    // =========================================================================
+    // 10. PROJECT 3D LABEL ANCHORS TO SCREEN
+    // =========================================================================
+    const projVec = new THREE.Vector3();
+    function updateScreenLabels() {
+      function place(el, anchor, show) {
+        if (!show) {
+          el.style.opacity = '0';
+          return;
+        }
+        projVec.copy(anchor).project(camera);
+        if (projVec.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.left = `${(projVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top = `${(-projVec.y * 0.5 + 0.5) * window.innerHeight}px`;
+        el.style.opacity = '1';
+      }
+
+      place(dom.lblMagN, anchors.magN, labelVis.magN);
+      place(dom.lblMagS, anchors.magS, labelVis.magS);
+      place(dom.lblCoil, anchors.coil, labelVis.coil);
+      place(dom.lblGalv, anchors.galv, labelVis.galv);
+      place(dom.lblLenzFace, anchors.lenzFace, labelVis.lenzFace);
+      place(dom.lblForce, anchors.force, labelVis.force);
+
+      place(dom.lblGenN, anchors.genN, labelVis.genN);
+      place(dom.lblGenS, anchors.genS, labelVis.genS);
+      place(dom.lblArmature, anchors.armature, labelVis.armature);
+      place(dom.lblNormalVec, anchors.normalVec, labelVis.normalVec);
+      place(dom.lblSlipRings, anchors.slipRings, labelVis.slipRings);
+    }
+
+    // =========================================================================
+    // 11. MODE SWITCHING & EVENT LISTENERS
+    // =========================================================================
+    function switchMode(newMode) {
+      state.mode = newMode;
+      const isGen = newMode === 'generator';
+
+      dom.hudFaradayLenz.classList.toggle('hidden', isGen);
+      dom.hudGenerator.classList.toggle('hidden', !isGen);
+      dom.controlsFaradayLenz.classList.toggle('hidden', isGen);
+      dom.controlsGenerator.classList.toggle('hidden', !isGen);
+
+      [
+        { id: 'mode-faraday', mode: 'faraday' },
+        { id: 'mode-lenz', mode: 'lenz' },
+        { id: 'mode-generator', mode: 'generator' }
+      ].forEach(({ id, mode }) => {
+        const btn = document.getElementById(id);
+        if (state.mode === mode) {
+          btn.className = 'mode-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-red-600 text-white shadow-sm transition whitespace-nowrap';
+        } else {
+          btn.className = 'mode-btn px-3.5 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap';
+        }
+      });
+
+      if (newMode === 'lenz') {
+        state.autoOscillate = false;
+        dom.btnOscillate.textContent = '▶ Auto Oscillate';
+        state.magX = -4.5;
+        state.impulseVel = 4.6;
+        setCameraView(new THREE.Vector3(-0.5, 2.8, 12.8), new THREE.Vector3(-0.5, -0.3, 0), 'cam-3d');
+      } else if (newMode === 'faraday') {
+        setCameraView(new THREE.Vector3(-0.5, 2.8, 12.8), new THREE.Vector3(-0.5, -0.3, 0), 'cam-3d');
+      } else {
+        setCameraView(new THREE.Vector3(3.6, 2.6, 10.5), new THREE.Vector3(0, -0.2, 0.5), 'cam-3d');
+      }
+    }
+
+    dom.modeFaraday.addEventListener('click', () => switchMode('faraday'));
+    dom.modeLenz.addEventListener('click', () => switchMode('lenz'));
+    dom.modeGenerator.addEventListener('click', () => switchMode('generator'));
+
+    dom.toggleHudBtn.addEventListener('click', () => {
+      state.hudVisible = !state.hudVisible;
+      dom.formulaHud.classList.toggle('translate-y-[135%]', !state.hudVisible);
+      dom.formulaHud.classList.toggle('opacity-0', !state.hudVisible);
+      dom.toggleHudBtn.textContent = state.hudVisible ? 'Hide Formula HUD' : 'Show Formula HUD';
+    });
+
+    dom.toggleControlsBtn.addEventListener('click', () => {
+      state.controlsVisible = !state.controlsVisible;
+      dom.controlSidebar.classList.toggle('translate-x-[115%]', !state.controlsVisible);
+      dom.toggleControlsBtn.textContent = state.controlsVisible ? 'Hide Controls' : 'Show Controls';
+    });
+
+    dom.toggleConceptBtn.addEventListener('click', () => {
+      state.conceptMinimized = !state.conceptMinimized;
+      dom.conceptTileBody.classList.toggle('hidden', state.conceptMinimized);
+      dom.toggleConceptBtn.textContent = state.conceptMinimized ? 'Expand' : 'Minimize';
+    });
+
+    // Faraday & Lenz Controls
+    dom.sliderMagX.addEventListener('input', (e) => {
+      state.autoOscillate = false;
+      state.impulseVel = 0;
+      dom.btnOscillate.textContent = '▶ Auto Oscillate';
+      state.magX = parseFloat(e.target.value);
+    });
+
+    dom.btnOscillate.addEventListener('click', () => {
+      state.autoOscillate = !state.autoOscillate;
+      state.impulseVel = 0;
+      dom.btnOscillate.textContent = state.autoOscillate ? '⏸ Stop Oscillate' : '▶ Auto Oscillate';
+    });
+
+    dom.btnFlipPoles.addEventListener('click', () => {
+      state.northRight = !state.northRight;
+    });
+
+    dom.btnPushIn.addEventListener('click', () => {
+      state.autoOscillate = false;
+      dom.btnOscillate.textContent = '▶ Auto Oscillate';
+      if (state.magX > -0.5) state.magX = -5.2;
+      state.impulseVel = 5.4;
+    });
+
+    dom.btnPullOut.addEventListener('click', () => {
+      state.autoOscillate = false;
+      dom.btnOscillate.textContent = '▶ Auto Oscillate';
+      if (state.magX < -3.0) state.magX = 0.6;
+      state.impulseVel = -5.4;
+    });
+
+    dom.sliderTurns.addEventListener('input', (e) => {
+      state.coilTurns = parseInt(e.target.value, 10);
+      buildCoilWindings(state.coilTurns);
+    });
+
+    dom.sliderBStrength.addEventListener('input', (e) => {
+      state.magStrength = parseFloat(e.target.value);
+    });
+
+    // AC Generator Controls
+    dom.btnGenPlay.addEventListener('click', () => {
+      state.genPlaying = !state.genPlaying;
+      dom.btnGenPlay.textContent = state.genPlaying ? '⏸ Pause Rotation' : '▶ Resume Rotation';
+    });
+
+    dom.btnGenStep90.addEventListener('click', () => {
+      state.genPlaying = false;
+      dom.btnGenPlay.textContent = '▶ Resume Rotation';
+      state.genAngle = (state.genAngle + Math.PI / 4) % (Math.PI * 2);
+    });
+
+    dom.sliderOmega.addEventListener('input', (e) => {
+      state.genOmega = parseFloat(e.target.value);
+    });
+    dom.sliderGenB.addEventListener('input', (e) => {
+      state.genB = parseFloat(e.target.value);
+    });
+    dom.sliderGenN.addEventListener('input', (e) => {
+      state.genTurns = parseInt(e.target.value, 10);
+    });
+
+    document.querySelectorAll('.gen-angle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.genPlaying = false;
+        dom.btnGenPlay.textContent = '▶ Resume Rotation';
+        state.genAngle = (parseFloat(btn.dataset.angle) * Math.PI) / 180;
+      });
+    });
+
+    // Overlays
+    dom.chkBField.addEventListener('change', (e) => { state.showBField = e.target.checked; });
+    dom.chkCurrent.addEventListener('change', (e) => { state.showCurrent = e.target.checked; });
+    dom.chkLenzArrows.addEventListener('change', (e) => { state.showLenzVec = e.target.checked; });
+    dom.chkLabels.addEventListener('change', (e) => { state.showLabels = e.target.checked; });
+
+    // Camera Quick Views
+    function setCameraView(pos, target, activeBtnId) {
+      cameraLerpTarget = pos;
+      controlsLerpTarget = target;
+      document.querySelectorAll('.cam-btn').forEach((b) => {
+        b.className = 'cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition';
+      });
+      const active = document.getElementById(activeBtnId);
+      if (active && activeBtnId !== 'cam-reset') {
+        active.className = 'cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white shadow-sm transition';
+      }
+    }
+
+    document.getElementById('cam-3d').addEventListener('click', () => {
+      const isGen = state.mode === 'generator';
+      setCameraView(
+        isGen ? new THREE.Vector3(3.6, 2.6, 10.5) : new THREE.Vector3(-0.5, 2.8, 12.8),
+        isGen ? new THREE.Vector3(0, -0.2, 0.5) : new THREE.Vector3(-0.5, -0.3, 0),
+        'cam-3d'
+      );
+    });
+    document.getElementById('cam-front').addEventListener('click', () => {
+      setCameraView(new THREE.Vector3(-0.5, 0, 14.2), new THREE.Vector3(-0.5, -0.3, 0), 'cam-front');
+    });
+    document.getElementById('cam-coil').addEventListener('click', () => {
+      const isGen = state.mode === 'generator';
+      setCameraView(
+        isGen ? new THREE.Vector3(0, 0.4, 9.5) : new THREE.Vector3(-7.5, 1.4, 0),
+        isGen ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(COIL_CENTER_X, 0, 0),
+        'cam-coil'
+      );
+    });
+    document.getElementById('cam-reset').addEventListener('click', () => {
+      switchMode(state.mode);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 12. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (cameraLerpTarget && controlsLerpTarget) {
+        camera.position.lerp(cameraLerpTarget, 0.1);
+        controls.target.lerp(controlsLerpTarget, 0.1);
+        if (camera.position.distanceTo(cameraLerpTarget) < 0.03) {
+          camera.position.copy(cameraLerpTarget);
+          controls.target.copy(controlsLerpTarget);
+          cameraLerpTarget = null;
+          controlsLerpTarget = null;
+        }
+      }
+
+      if (state.mode === 'generator') {
+        updateACGenerator(dt);
+      } else {
+        updateFaradayAndLenz(dt);
+      }
+
+      controls.update();
+      updateScreenLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      const qrContainer = document.getElementById('footer-qrcode');
+      if (qrContainer && typeof QRCode !== 'undefined') {
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+          text: 'https://physicsnaveenified.github.io/main/',
+          width: 40,
+          height: 40,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+
+      switchMode('faraday');
+      animate();
+    };
+  </script>
+</body>
+</html>

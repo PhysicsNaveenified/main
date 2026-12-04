@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Class 12 Magnetism 3D Lab: Moving Charges, Straight Wire, Circular Loop & Torque</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      color: #0f172a;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Crisp Light-Mode Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #cbd5e1;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: #dc2626;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(220, 38, 38, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    input[type="range"].slider-blue::-webkit-slider-thumb {
+      background: #2563eb;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
+    }
+
+    input[type="range"].slider-emerald::-webkit-slider-thumb {
+      background: #059669;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.45);
+    }
+
+    input[type="range"].slider-amber::-webkit-slider-thumb {
+      background: #d97706;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.45);
+    }
+
+    input[type="range"].slider-purple::-webkit-slider-thumb {
+      background: #9333ea;
+      box-shadow: 0 2px 6px rgba(147, 51, 234, 0.45);
+    }
+
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: rgba(241, 245, 249, 0.5);
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 999px;
+    }
+
+    /* 3D Projected HTML Labels */
+    .scene-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 7px;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.14);
+      transition: opacity 0.15s ease;
+      z-index: 5;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+
+  <!-- Import Map for Three.js r160 -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Fullscreen 3D Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- Floating 3D Anchored Labels Layer -->
+  <div id="labels-layer" class="fixed inset-0 pointer-events-none overflow-hidden z-10">
+    <!-- Mode 1: Charged Particle in Magnetic Field -->
+    <div id="label-particle" class="scene-label bg-red-600 text-white border border-red-700">+q (Proton)</div>
+    <div id="label-vel-vec" class="scene-label bg-emerald-600 text-white border border-emerald-700">v (Velocity)</div>
+    <div id="label-force-vec" class="scene-label bg-amber-600 text-white border border-amber-700">Fm = q(v × B)</div>
+    <div id="label-bfield-1" class="scene-label bg-sky-600 text-white border border-sky-700">Uniform B-Field (+Y)</div>
+
+    <!-- Mode 2: Straight Current-Carrying Conductor -->
+    <div id="label-wire-curr" class="scene-label bg-amber-600 text-white border border-amber-700">Current (I) ↑</div>
+    <div id="label-wire-b" class="scene-label bg-sky-600 text-white border border-sky-700">Concentric B-Rings</div>
+    <div id="label-wire-probe" class="scene-label bg-purple-600 text-white border border-purple-700">Probe P (r = 2.0 cm)</div>
+
+    <!-- Mode 3: Circular Current-Carrying Loop -->
+    <div id="label-loop-curr" class="scene-label bg-amber-600 text-white border border-amber-700">Loop Current (I)</div>
+    <div id="label-loop-axis" class="scene-label bg-sky-600 text-white border border-sky-700">Axial Field B(x)</div>
+    <div id="label-loop-dipole" class="scene-label bg-purple-600 text-white border border-purple-700">Magnetic Moment (m)</div>
+
+    <!-- Mode 4: Torque on Rectangular Loop -->
+    <div id="label-trq-n" class="scene-label bg-red-600 text-white border border-red-700">N-Pole</div>
+    <div id="label-trq-s" class="scene-label bg-blue-600 text-white border border-blue-700">S-Pole</div>
+    <div id="label-trq-f1" class="scene-label bg-emerald-600 text-white border border-emerald-700">F₁ = ILB ↑</div>
+    <div id="label-trq-f2" class="scene-label bg-emerald-600 text-white border border-emerald-700">F₂ = ILB ↓</div>
+    <div id="label-trq-m" class="scene-label bg-purple-600 text-white border border-purple-700">Dipole Moment (m)</div>
+  </div>
+
+  <!-- TOP BAR: 4 Concept Modes + Panel Toggles -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Left: Formula HUD Toggle -->
+    <div class="pointer-events-auto flex items-center gap-2 bg-white/92 backdrop-blur-md border border-slate-300/90 rounded-full px-3 py-1.5 shadow-md">
+      <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+      <span class="text-xs font-extrabold tracking-tight text-slate-900 hidden sm:inline">Magnetism 3D Lab</span>
+      <button id="toggle-hud-btn" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-slate-200 border border-slate-300 text-[11px] font-bold text-slate-700 transition">
+        Hide Formula HUD
+      </button>
+    </div>
+
+    <!-- Center: 4 Concept Modes Pill Switcher -->
+    <nav class="pointer-events-auto flex items-center bg-white/92 backdrop-blur-md border border-slate-300/90 rounded-full p-1 shadow-md overflow-x-auto max-w-full">
+      <button id="mode-charge" class="mode-btn px-3 py-1.5 rounded-full text-xs font-bold bg-red-600 text-white shadow-sm transition whitespace-nowrap">
+        1. Charge in B-Field
+      </button>
+      <button id="mode-wire" class="mode-btn px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+        2. Straight Wire B-Field
+      </button>
+      <button id="mode-loop" class="mode-btn px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+        3. Circular Loop B-Field
+      </button>
+      <button id="mode-torque" class="mode-btn px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap">
+        4. Torque on Loop (τ = m × B)
+      </button>
+    </nav>
+
+    <!-- Right: Controls Drawer Toggle -->
+    <div class="pointer-events-auto flex items-center gap-2 bg-white/92 backdrop-blur-md border border-slate-300/90 rounded-full px-3 py-1.5 shadow-md">
+      <button id="toggle-controls-btn" class="px-2.5 py-1 rounded-full bg-blue-600 hover:bg-blue-700 text-[11px] font-bold text-white shadow-sm transition">
+        Hide Controls
+      </button>
+    </div>
+  </header>
+
+  <!-- TOP-LEFT SELF-EXPLANATION & RIGHT-HAND RULE / GRAPH TILE -->
+  <section id="concept-tile" class="fixed top-16 left-3 z-20 w-[265px] sm:w-[295px] bg-white/95 backdrop-blur-lg border border-slate-300/90 rounded-2xl shadow-xl overflow-hidden transition-all duration-300">
+    <div id="concept-tile-header" class="px-3 py-1.5 bg-gradient-to-r from-blue-600 to-indigo-600 text-white flex items-center justify-between">
+      <div class="flex items-center gap-1.5">
+        <span class="text-xs">🧭</span>
+        <span id="concept-tile-title" class="text-[11px] font-extrabold tracking-tight">Self-Explanation &amp; Visual Guide</span>
+      </div>
+      <button id="toggle-concept-btn" class="px-1.5 py-0.5 rounded bg-white/20 hover:bg-white/30 text-[10px] font-bold transition">
+        Minimize
+      </button>
+    </div>
+
+    <div id="concept-tile-body" class="p-2.5 space-y-2">
+      <!-- Interactive 2D Diagram / Radial Profile Canvas -->
+      <div class="relative w-full h-[116px] rounded-xl bg-slate-900 border border-slate-700 overflow-hidden shadow-inner">
+        <canvas id="diagram-canvas" width="275" height="116" class="w-full h-full block"></canvas>
+        <div id="diagram-caption" class="absolute top-1 left-2 text-[9px] font-bold mono text-sky-300">
+          Lorentz Force: F = q(v × B) ⊥ v, B
+        </div>
+      </div>
+
+      <!-- Dynamic Self-Explanation Box -->
+      <div id="self-explain-box" class="bg-sky-50/90 border border-sky-300 rounded-xl p-2 text-[11px] leading-snug text-slate-800 font-medium">
+        When pitch angle <strong>θ = 90°</strong>, the magnetic Lorentz force acts strictly perpendicular to velocity, bending the charge into a <strong>uniform circle</strong> (r = mv/qB) without changing its speed!
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM-LEFT COMPACT FORMULA & PHYSICS HUD (Collapsible) -->
+  <section id="formula-hud" class="fixed bottom-16 left-3 z-20 w-[calc(100vw-1.5rem)] sm:w-[390px] bg-white/92 backdrop-blur-lg border border-slate-300/90 rounded-2xl p-3.5 shadow-xl transition-all duration-300">
+    <!-- HUD 1: Charged Particle in Magnetic Field -->
+    <div id="hud-charge" class="space-y-2">
+      <div id="charge-state-badge" class="w-full px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-extrabold flex items-center justify-between gap-2">
+        <span id="charge-path-title">Circular Trajectory (θ = 90°)</span>
+        <span id="charge-force-sub" class="mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-emerald-300">Fm = qvB sin θ</span>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Cyclotron / Helical Equations</span>
+          <span class="mono text-[10px] font-bold text-slate-600">r = mv sin θ / |q|B</span>
+        </div>
+        <div id="charge-live-eq" class="mono text-xs font-extrabold text-slate-900 mt-1">
+          r = 2.50 cm | Pitch (p) = 0.00 cm
+        </div>
+        <div id="charge-period-eq" class="mono text-[11px] text-blue-700 font-bold mt-0.5">
+          Time Period T = 2πm / |q|B = 3.14 s (Independent of v!)
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mono text-center">
+        <div class="bg-red-50 border border-red-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-red-700">Radius (r)</div>
+          <div id="hud-r-val" class="text-xs font-extrabold text-slate-900">2.50 cm</div>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-purple-700">Pitch (p = v∥T)</div>
+          <div id="hud-p-val" class="text-xs font-extrabold text-slate-900">0.00 cm</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-amber-700">Lorentz |Fm|</div>
+          <div id="hud-fm-val" class="text-xs font-extrabold text-slate-900">2.00 N</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD 2: Straight Current-Carrying Conductor -->
+    <div id="hud-wire" class="hidden space-y-2">
+      <div class="w-full px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-900 text-xs font-extrabold flex items-center justify-between gap-2">
+        <span>Ampere's Law / Biot-Savart (Infinite Wire)</span>
+        <span class="mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-sky-300">B = μ₀I / 2πr</span>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Right-Hand Thumb Rule</span>
+          <span id="wire-dir-tag" class="mono text-[10px] font-bold text-amber-700">Thumb ↑ ⇒ Fingers CCW</span>
+        </div>
+        <div id="wire-live-eq" class="mono text-xs font-extrabold text-slate-900 mt-1">
+          B(r = 2.0 cm) = (4π×10⁻⁷ × 5.0) / (2π × 0.02) = 50.0 μT
+        </div>
+        <div id="wire-inverse-note" class="mono text-[11px] text-sky-700 font-bold mt-0.5">
+          B ∝ 1/r (Field weakens inversely with radial distance r)
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mono text-center">
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-amber-700">Current (I)</div>
+          <div id="hud-wire-i" class="text-xs font-extrabold text-slate-900">5.0 A</div>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-purple-700">Distance (r)</div>
+          <div id="hud-wire-r" class="text-xs font-extrabold text-slate-900">2.0 cm</div>
+        </div>
+        <div class="bg-sky-50 border border-sky-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-sky-700">Field B(r)</div>
+          <div id="hud-wire-b" class="text-xs font-extrabold text-slate-900">50.0 μT</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD 3: Circular Current-Carrying Loop -->
+    <div id="hud-loop" class="hidden space-y-2">
+      <div class="w-full px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-extrabold flex items-center justify-between gap-2">
+        <span>Biot-Savart Law on Axis of Circular Loop</span>
+        <span class="mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-amber-300">B₀ = μ₀NI / 2R</span>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Axial Field &amp; Dipole Moment</span>
+          <span class="mono text-[10px] font-bold text-slate-600">B(x) = μ₀NIR² / 2(R²+x²)^(3/2)</span>
+        </div>
+        <div id="loop-live-eq" class="mono text-xs font-extrabold text-slate-900 mt-1">
+          Center B(0) = 62.8 μT | At x = 0.0 cm: B(x) = 62.8 μT
+        </div>
+        <div id="loop-dipole-eq" class="mono text-[11px] text-purple-700 font-bold mt-0.5">
+          Magnetic Dipole Moment m = N·I·A = 0.314 A·m²
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mono text-center">
+        <div class="bg-sky-50 border border-sky-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-sky-700">Center B₀</div>
+          <div id="hud-loop-b0" class="text-xs font-extrabold text-slate-900">62.8 μT</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-emerald-700">Axial B(x)</div>
+          <div id="hud-loop-bx" class="text-xs font-extrabold text-slate-900">62.8 μT</div>
+        </div>
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-purple-700">Moment (m)</div>
+          <div id="hud-loop-m" class="text-xs font-extrabold text-slate-900">0.31 A·m²</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD 4: Torque on Current-Carrying Loop -->
+    <div id="hud-torque" class="hidden space-y-2">
+      <div id="trq-state-badge" class="w-full px-3 py-1.5 rounded-xl bg-purple-100 border border-purple-400 text-purple-900 text-xs font-extrabold flex items-center justify-between gap-2">
+        <span id="trq-state-title">Restoring Torque Acting (τ = NIAB sin θ)</span>
+        <span class="mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-purple-300">τ = m × B</span>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Deflecting &amp; Restoring Torque</span>
+          <span class="mono text-[10px] font-bold text-slate-600">Net Force Fnet = 0</span>
+        </div>
+        <div id="trq-live-eq" class="mono text-xs font-extrabold text-slate-900 mt-1">
+          τ = 20 × 2.0 × 0.04 × 1.5 × sin(60°) = 2.08 N·m
+        </div>
+        <div id="trq-pot-eq" class="mono text-[11px] text-emerald-700 font-bold mt-0.5">
+          Couple Arms: F₁ = F₂ = 1.20 N | Potential Energy U = -mB cos θ = -1.20 J
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-1.5 mono text-center">
+        <div class="bg-purple-50 border border-purple-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-purple-700">Angle θ (m, B)</div>
+          <div id="hud-trq-theta" class="text-xs font-extrabold text-slate-900">60°</div>
+        </div>
+        <div class="bg-amber-50 border border-amber-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-amber-700">Torque (τ)</div>
+          <div id="hud-trq-tau" class="text-xs font-extrabold text-slate-900">2.08 N·m</div>
+        </div>
+        <div class="bg-emerald-50 border border-emerald-200 rounded-lg p-1.5">
+          <div class="text-[10px] font-bold text-emerald-700">Energy (U)</div>
+          <div id="hud-trq-u" class="text-xs font-extrabold text-slate-900">-1.20 J</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT COMPACT COLLAPSIBLE CONTROL DRAWER -->
+  <aside id="control-sidebar" class="fixed top-16 right-3 bottom-16 w-[calc(100vw-1.5rem)] sm:w-[330px] z-20 bg-white/92 backdrop-blur-lg border border-slate-300/90 rounded-2xl shadow-xl flex flex-col overflow-hidden transition-transform duration-300 translate-x-0">
+    <!-- Camera Quick Views Strip -->
+    <div class="px-3 py-2 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between gap-1">
+      <button id="cam-3d" class="cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white shadow-sm transition">
+        3D View
+      </button>
+      <button id="cam-top" class="cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+        Top View
+      </button>
+      <button id="cam-side" class="cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+        Side 2D
+      </button>
+      <button id="cam-reset" class="cam-btn py-1 px-2 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition">
+        Reset
+      </button>
+    </div>
+
+    <!-- Scrollable Mode-Specific Controls -->
+    <div class="p-3 overflow-y-auto custom-scroll flex-1 space-y-3">
+      <!-- ==================== CONTROLS FOR MODE 1: CHARGE IN B-FIELD ==================== -->
+      <div id="controls-charge" class="space-y-3">
+        <!-- Particle Polarity & Play/Reset -->
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btn-charge-sign" class="py-1.5 px-2 rounded-lg bg-red-600 text-white text-[11px] font-bold shadow-sm transition">
+            +q (Proton)
+          </button>
+          <button id="btn-charge-play" class="py-1.5 px-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold shadow-sm transition">
+            ⏸ Pause
+          </button>
+          <button id="btn-charge-clear" class="py-1.5 px-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold transition">
+            ↺ Relaunch
+          </button>
+        </div>
+
+        <!-- Pitch Angle θ between v and B -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-pitch" class="text-xs font-bold text-purple-700">Angle θ (between v &amp; B)</label>
+            <span id="val-pitch" class="mono text-xs font-extrabold text-slate-900">90°</span>
+          </div>
+          <input id="slider-pitch" class="slider-purple" type="range" min="0" max="90" step="1" value="90" />
+          <div class="grid grid-cols-3 gap-1 mt-2">
+            <button data-pitch="0" class="pitch-preset py-1 rounded bg-white hover:bg-purple-50 border border-slate-300 text-[10px] font-bold text-slate-800">0° Straight</button>
+            <button data-pitch="65" class="pitch-preset py-1 rounded bg-white hover:bg-purple-50 border border-slate-300 text-[10px] font-bold text-slate-800">65° Helix</button>
+            <button data-pitch="90" class="pitch-preset py-1 rounded bg-white hover:bg-purple-50 border border-slate-300 text-[10px] font-bold text-slate-800">90° Circle</button>
+          </div>
+        </div>
+
+        <!-- Particle Speed (v) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-speed" class="text-xs font-bold text-emerald-700">Speed (v)</label>
+            <span id="val-speed" class="mono text-xs font-extrabold text-slate-900">2.50 m/s</span>
+          </div>
+          <input id="slider-speed" class="slider-emerald" type="range" min="1.0" max="4.5" step="0.1" value="2.5" />
+        </div>
+
+        <!-- Magnetic Field Strength (B) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-charge-b" class="text-xs font-bold text-blue-700">Magnetic Field (B)</label>
+            <span id="val-charge-b" class="mono text-xs font-extrabold text-slate-900">1.00 T</span>
+          </div>
+          <input id="slider-charge-b" class="slider-blue" type="range" min="0.5" max="2.5" step="0.1" value="1.0" />
+        </div>
+      </div>
+
+      <!-- ==================== CONTROLS FOR MODE 2: STRAIGHT WIRE ==================== -->
+      <div id="controls-wire" class="hidden space-y-3">
+        <button id="btn-wire-dir" class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm transition">
+          ⇅ Reverse Current Direction (Currently ↑ +Y)
+        </button>
+
+        <!-- Current Magnitude (I) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-wire-i" class="text-xs font-bold text-amber-700">Current (I)</label>
+            <span id="val-wire-i" class="mono text-xs font-extrabold text-slate-900">5.0 A</span>
+          </div>
+          <input id="slider-wire-i" class="slider-amber" type="range" min="1.0" max="15.0" step="0.5" value="5.0" />
+        </div>
+
+        <!-- Radial Probe Distance (r) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-wire-r" class="text-xs font-bold text-purple-700">Radial Distance (r)</label>
+            <span id="val-wire-r" class="mono text-xs font-extrabold text-slate-900">2.0 cm</span>
+          </div>
+          <input id="slider-wire-r" class="slider-purple" type="range" min="0.8" max="4.2" step="0.1" value="2.0" />
+        </div>
+      </div>
+
+      <!-- ==================== CONTROLS FOR MODE 3: CIRCULAR LOOP ==================== -->
+      <div id="controls-loop" class="hidden space-y-3">
+        <button id="btn-loop-dir" class="w-full py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs shadow-sm transition">
+          ⇄ Reverse Loop Current (CCW / CW)
+        </button>
+
+        <!-- Loop Current (I) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-loop-i" class="text-xs font-bold text-amber-700">Current (I)</label>
+            <span id="val-loop-i" class="mono text-xs font-extrabold text-slate-900">5.0 A</span>
+          </div>
+          <input id="slider-loop-i" class="slider-amber" type="range" min="1.0" max="15.0" step="0.5" value="5.0" />
+        </div>
+
+        <!-- Loop Radius (R) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-loop-r" class="text-xs font-bold text-blue-700">Loop Radius (R)</label>
+            <span id="val-loop-r" class="mono text-xs font-extrabold text-slate-900">2.0 cm</span>
+          </div>
+          <input id="slider-loop-r" class="slider-blue" type="range" min="1.2" max="3.2" step="0.1" value="2.0" />
+        </div>
+
+        <!-- Axial Distance (x) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-loop-x" class="text-xs font-bold text-emerald-700">Axial Point Distance (x)</label>
+            <span id="val-loop-x" class="mono text-xs font-extrabold text-slate-900">0.0 cm (Center)</span>
+          </div>
+          <input id="slider-loop-x" class="slider-emerald" type="range" min="-4.5" max="4.5" step="0.1" value="0.0" />
+        </div>
+      </div>
+
+      <!-- ==================== CONTROLS FOR MODE 4: TORQUE ON LOOP ==================== -->
+      <div id="controls-torque" class="hidden space-y-3">
+        <!-- Release to Oscillate / Stop -->
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn-trq-osc" class="py-1.5 px-2 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-[11px] font-bold shadow-sm transition">
+            ▶ Release Loop (Torque)
+          </button>
+          <button id="btn-trq-rev" class="py-1.5 px-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold transition">
+            ⇄ Reverse Current (I)
+          </button>
+        </div>
+
+        <!-- Angle θ between Dipole Moment m and B -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-trq-theta" class="text-xs font-bold text-purple-700">Angle θ (between m &amp; B)</label>
+            <span id="val-trq-theta" class="mono text-xs font-extrabold text-slate-900">60°</span>
+          </div>
+          <input id="slider-trq-theta" class="slider-purple" type="range" min="0" max="180" step="1" value="60" />
+          <div class="grid grid-cols-3 gap-1 mt-2">
+            <button data-trq="0" class="trq-preset py-1 rounded bg-white hover:bg-purple-50 border border-slate-300 text-[10px] font-bold text-slate-800">0° Stable Eq</button>
+            <button data-trq="90" class="trq-preset py-1 rounded bg-white hover:bg-purple-50 border border-slate-300 text-[10px] font-bold text-slate-800">90° Max τ</button>
+            <button data-trq="180" class="trq-preset py-1 rounded bg-white hover:bg-purple-50 border border-slate-300 text-[10px] font-bold text-slate-800">180° Unstable</button>
+          </div>
+        </div>
+
+        <!-- Current in Rectangular Coil (I) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-trq-i" class="text-xs font-bold text-amber-700">Coil Current (I)</label>
+            <span id="val-trq-i" class="mono text-xs font-extrabold text-slate-900">2.0 A</span>
+          </div>
+          <input id="slider-trq-i" class="slider-amber" type="range" min="0.5" max="5.0" step="0.5" value="2.0" />
+        </div>
+
+        <!-- Magnetic Field (B) -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <label for="slider-trq-b" class="text-xs font-bold text-blue-700">Magnetic Field (B)</label>
+            <span id="val-trq-b" class="mono text-xs font-extrabold text-slate-900">1.50 T</span>
+          </div>
+          <input id="slider-trq-b" class="slider-blue" type="range" min="0.5" max="3.0" step="0.1" value="1.5" />
+        </div>
+      </div>
+
+      <!-- Visual Overlays Toggles -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+          3D Physics Vectors &amp; Overlays
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs font-semibold text-slate-700">
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-bfield" type="checkbox" checked class="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer" />
+            <span>B-Field Lines</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-vectors" type="checkbox" checked class="w-3.5 h-3.5 accent-emerald-600 rounded cursor-pointer" />
+            <span>Force / Vel Vec</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-trail" type="checkbox" checked class="w-3.5 h-3.5 accent-red-600 rounded cursor-pointer" />
+            <span>Trail / Pulses</span>
+          </label>
+          <label class="flex items-center gap-1.5 cursor-pointer">
+            <input id="chk-labels" type="checkbox" checked class="w-3.5 h-3.5 accent-blue-600 rounded cursor-pointer" />
+            <span>3D Labels</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- BOTTOM BRANDING & QR CODE FOOTER -->
+  <footer class="fixed bottom-2.5 left-1/2 -translate-x-1/2 z-30 pointer-events-auto flex items-center gap-3.5 bg-white/95 backdrop-blur-md border border-slate-300 rounded-2xl pl-4 pr-2.5 py-1.5 shadow-xl">
+    <div class="flex flex-col">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-blue-600"></span>
+        <span class="text-sm sm:text-base font-extrabold tracking-tight text-slate-900">PhysicsNaveenified</span>
+      </div>
+      <a href="https://physicsnaveenified.github.io/main/" target="_blank" rel="noopener noreferrer" class="text-[11px] sm:text-xs font-bold text-blue-600 hover:underline mono pl-4">
+        https://physicsnaveenified.github.io/main/
+      </a>
+    </div>
+    <a href="https://physicsnaveenified.github.io/main/" target="_blank" rel="noopener noreferrer" title="Scan or click to visit PhysicsNaveenified" class="flex items-center justify-center bg-white p-1.5 rounded-xl border border-slate-300 shadow-sm hover:scale-105 transition-transform">
+      <div id="footer-qrcode" class="w-10 h-10 flex items-center justify-center"></div>
+    </a>
+  </footer>
+
+  <!-- Three.js Application Script -->
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. GLOBAL SIMULATION STATE
+    // =========================================================================
+    const state = {
+      mode: 'charge', // 'charge' | 'wire' | 'loop' | 'torque'
+      // Mode 1: Charged Particle in Uniform Magnetic Field (+Y)
+      chargeSign: 1,        // +1 (Proton) or -1 (Electron)
+      chargePlaying: true,
+      pitchDeg: 90,         // Angle between v and B (+Y)
+      speed: 2.5,
+      chargeB: 1.0,
+      particlePhase: 0,
+      particleY: -2.4,
+      trailPoints: [],
+
+      // Mode 2: Straight Current-Carrying Wire
+      wireCurrent: 5.0,     // Amperes
+      wireDirUp: true,      // true = +Y, false = -Y
+      wireProbeR: 2.0,      // cm
+      wirePulsePhase: 0,
+
+      // Mode 3: Circular Current-Carrying Loop
+      loopCurrent: 5.0,     // Amperes
+      loopRadius: 2.0,      // cm
+      loopAxialX: 0.0,      // cm
+      loopCCW: true,        // true = CCW viewed from +X (Dipole +X)
+      loopPulsePhase: 0,
+
+      // Mode 4: Torque on Rectangular Current Loop
+      trqAngleDeg: 60,      // Angle between Dipole Moment m and B (+X)
+      trqOmega: 0,
+      trqOscillating: false,
+      trqCurrent: 2.0,
+      trqB: 1.5,
+      trqCurrentDir: 1,
+
+      // Overlays
+      showBField: true,
+      showVectors: true,
+      showTrail: true,
+      showLabels: true,
+      hudVisible: true,
+      controlsVisible: true,
+      conceptMinimized: false
+    };
+
+    const MU0_OVER_2PI = 0.2; // in units yielding microTesla (μT) for I in A and r in cm: B(μT) = 20 * I / r
+    let cameraLerpTarget = null;
+    let controlsLerpTarget = null;
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, WHITE STUDIO BACKGROUND & LIGHTING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#f8fafc');
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 120);
+    camera.position.set(5.5, 4.6, 11.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4.5;
+    controls.maxDistance = 28.0;
+
+    controls.addEventListener('start', () => {
+      cameraLerpTarget = null;
+      controlsLerpTarget = null;
+    });
+
+    scene.add(new THREE.AmbientLight('#ffffff', 1.65));
+    const dirLight1 = new THREE.DirectionalLight('#ffffff', 1.4);
+    dirLight1.position.set(6, 12, 10);
+    scene.add(dirLight1);
+    const dirLight2 = new THREE.DirectionalLight('#e0f2fe', 0.85);
+    dirLight2.position.set(-8, -5, 8);
+    scene.add(dirLight2);
+
+    const studioGrid = new THREE.GridHelper(28, 28, '#cbd5e1', '#e2e8f0');
+    studioGrid.position.y = -3.6;
+    scene.add(studioGrid);
+
+    // =========================================================================
+    // 3. HELPER 3D VECTOR ARROW BUILDER
+    // =========================================================================
+    function createVectorArrow(colorHex) {
+      const group = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.25,
+        roughness: 0.25
+      });
+      const shaftGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 16);
+      shaftGeo.translate(0, 0.5, 0);
+      const shaft = new THREE.Mesh(shaftGeo, mat);
+
+      const headGeo = new THREE.ConeGeometry(0.16, 0.36, 20);
+      const head = new THREE.Mesh(headGeo, mat);
+
+      group.add(shaft, head);
+      return { group, shaft, head, mat };
+    }
+
+    function setVectorArrow(arrowObj, origin, dirVec, length, visible = true, colorHex = null) {
+      arrowObj.group.visible = visible && length > 0.08;
+      if (!arrowObj.group.visible) return;
+      if (colorHex) {
+        arrowObj.mat.color.set(colorHex);
+        arrowObj.mat.emissive.set(colorHex);
+      }
+      arrowObj.group.position.copy(origin);
+      arrowObj.group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirVec.clone().normalize());
+      const headLen = Math.min(0.36, length * 0.42);
+      const shaftLen = Math.max(0.02, length - headLen);
+      arrowObj.shaft.scale.set(1, shaftLen, 1);
+      arrowObj.head.scale.set(1, headLen / 0.36, 1);
+      arrowObj.head.position.y = shaftLen + headLen * 0.5;
+    }
+
+    // =========================================================================
+    // 4. MODE 1 GROUP: CHARGED PARTICLE IN UNIFORM MAGNETIC FIELD (+Y)
+    // =========================================================================
+    const chargeGroup = new THREE.Group();
+    scene.add(chargeGroup);
+
+    // Uniform Vertical Magnetic Field Lines (+Y)
+    const chargeBGroup = new THREE.Group();
+    const bLineMat = new THREE.LineBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.36 });
+    const bConeGeo = new THREE.ConeGeometry(0.09, 0.24, 12);
+    const bConeMat = new THREE.MeshBasicMaterial({ color: '#0284c7' });
+
+    for (let x = -4.2; x <= 4.2; x += 2.1) {
+      for (let z = -4.2; z <= 4.2; z += 2.1) {
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(x, -3.4, z),
+            new THREE.Vector3(x, 3.6, z)
+          ]),
+          bLineMat
+        );
+        const cone = new THREE.Mesh(bConeGeo, bConeMat);
+        cone.position.set(x, 3.3, z);
+        chargeBGroup.add(line, cone);
+      }
+    }
+    chargeGroup.add(chargeBGroup);
+
+    // Charged Particle Sphere
+    const particleMat = new THREE.MeshStandardMaterial({
+      color: '#dc2626',
+      emissive: '#dc2626',
+      emissiveIntensity: 0.3,
+      roughness: 0.2
+    });
+    const particleMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 24, 24), particleMat);
+    chargeGroup.add(particleMesh);
+
+    // Trajectory Trail Line
+    const trailGeo = new THREE.BufferGeometry();
+    const trailMat = new THREE.LineBasicMaterial({ color: '#dc2626', transparent: true, opacity: 0.85 });
+    const trailLine = new THREE.Line(trailGeo, trailMat);
+    chargeGroup.add(trailLine);
+
+    // Velocity & Magnetic Lorentz Force Vectors
+    const velArrow = createVectorArrow('#059669');   // Emerald Green Velocity v
+    const forceArrow = createVectorArrow('#d97706'); // Amber Lorentz Force Fm
+    chargeGroup.add(velArrow.group, forceArrow.group);
+
+    // =========================================================================
+    // 5. MODE 2 GROUP: STRAIGHT CURRENT-CARRYING CONDUCTOR
+    // =========================================================================
+    const wireGroup = new THREE.Group();
+    wireGroup.visible = false;
+    scene.add(wireGroup);
+
+    // Vertical Copper Conductor along Y-axis
+    const copperMat = new THREE.MeshStandardMaterial({ color: '#d97706', metalness: 0.8, roughness: 0.2 });
+    const wireCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 7.2, 24), copperMat);
+    wireGroup.add(wireCyl);
+
+    // Animated Charge Carriers inside Wire
+    const wireBeads = [];
+    const beadGeo = new THREE.SphereGeometry(0.11, 12, 12);
+    const beadMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    for (let i = 0; i < 10; i++) {
+      const m = new THREE.Mesh(beadGeo, beadMat);
+      wireGroup.add(m);
+      wireBeads.push({ mesh: m, y: -3.2 + i * 0.7 });
+    }
+
+    // Current Direction Arrow along Wire
+    const wireCurrArrow = createVectorArrow('#dc2626');
+    wireGroup.add(wireCurrArrow.group);
+
+    // Concentric Circular B-Field Rings in XZ Plane
+    const wireRingsGroup = new THREE.Group();
+    const ringRadii = [1.1, 2.0, 2.9, 3.8];
+    const wireRingArrows = [];
+
+    ringRadii.forEach((r, idx) => {
+      const ringGeo = new THREE.TorusGeometry(r, 0.025, 12, 64);
+      ringGeo.rotateX(Math.PI / 2);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: '#0284c7',
+        transparent: true,
+        opacity: 0.72 - idx * 0.13
+      });
+      const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+      wireRingsGroup.add(ringMesh);
+
+      // 4 Tangential Direction Cones around each ring
+      for (let k = 0; k < 4; k++) {
+        const ang = (k * Math.PI) / 2;
+        const cone = new THREE.Mesh(bConeGeo, bConeMat);
+        cone.position.set(Math.cos(ang) * r, 0, Math.sin(ang) * r);
+        wireRingsGroup.add(cone);
+        wireRingArrows.push({ cone, r, ang });
+      }
+    });
+    wireGroup.add(wireRingsGroup);
+
+    // Radial Probe P & Tangent B(r) Vector
+    const probeSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15, 20, 20),
+      new THREE.MeshBasicMaterial({ color: '#9333ea' })
+    );
+    const radialLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(2, 0, 0)]),
+      new THREE.LineDashedMaterial({ color: '#9333ea', dashSize: 0.18, gapSize: 0.12 })
+    );
+    const probeBVec = createVectorArrow('#0284c7');
+    wireGroup.add(probeSphere, radialLine, probeBVec.group);
+
+    // =========================================================================
+    // 6. MODE 3 GROUP: CIRCULAR CURRENT-CARRYING LOOP
+    // =========================================================================
+    const loopGroup = new THREE.Group();
+    loopGroup.visible = false;
+    scene.add(loopGroup);
+
+    // Circular Copper Loop in YZ-plane (centered at origin, axis along X)
+    let loopTorus = new THREE.Mesh(new THREE.TorusGeometry(2.0, 0.11, 18, 64), copperMat);
+    loopTorus.rotation.y = Math.PI / 2;
+    loopGroup.add(loopTorus);
+
+    // Loop Current Beads orbiting in YZ plane
+    const loopBeads = [];
+    for (let i = 0; i < 16; i++) {
+      const m = new THREE.Mesh(beadGeo, new THREE.MeshBasicMaterial({ color: '#f59e0b' }));
+      loopGroup.add(m);
+      loopBeads.push({ mesh: m, angle: (i / 16) * Math.PI * 2 });
+    }
+
+    // Axial Line & Curved Dipole B-Field Lines around Loop
+    const loopAxisLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-5.2, 0, 0), new THREE.Vector3(5.2, 0, 0)]),
+      new THREE.LineDashedMaterial({ color: '#475569', dashSize: 0.22, gapSize: 0.14 })
+    );
+    loopAxisLine.computeLineDistances();
+    loopGroup.add(loopAxisLine);
+
+    const loopBFieldGroup = new THREE.Group();
+    const loopBCones = [];
+    [-1.15, -0.58, 0.58, 1.15].forEach((yOff) => {
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-4.2, yOff * 0.45, 0),
+        new THREE.Vector3(-1.8, yOff * 0.85, 0),
+        new THREE.Vector3(0, yOff, 0),
+        new THREE.Vector3(1.8, yOff * 0.85, 0),
+        new THREE.Vector3(4.2, yOff * 0.45, 0)
+      ]);
+      const line = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(curve.getPoints(44)),
+        new THREE.LineBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.6 })
+      );
+      const cone = new THREE.Mesh(bConeGeo, bConeMat);
+      cone.position.set(0, yOff, 0);
+      loopBFieldGroup.add(line, cone);
+      loopBCones.push(cone);
+    });
+    loopGroup.add(loopBFieldGroup);
+
+    // Axial Probe & Magnetic Dipole Moment Vector
+    const loopProbe = new THREE.Mesh(
+      new THREE.SphereGeometry(0.15, 20, 20),
+      new THREE.MeshBasicMaterial({ color: '#059669' })
+    );
+    const loopAxialBArrow = createVectorArrow('#0284c7');
+    const loopDipoleArrow = createVectorArrow('#9333ea');
+    loopGroup.add(loopProbe, loopAxialBArrow.group, loopDipoleArrow.group);
+
+    // =========================================================================
+    // 7. MODE 4 GROUP: TORQUE ON CURRENT-CARRYING LOOP IN UNIFORM B-FIELD
+    // =========================================================================
+    const torqueGroup = new THREE.Group();
+    torqueGroup.visible = false;
+    scene.add(torqueGroup);
+
+    // Left N-Pole and Right S-Pole (Uniform B along +X)
+    const poleN = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 2.8, 3.0),
+      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3 })
+    );
+    poleN.position.set(-3.8, 0, 0);
+
+    const poleS = new THREE.Mesh(
+      new THREE.BoxGeometry(1.3, 2.8, 3.0),
+      new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.3 })
+    );
+    poleS.position.set(3.8, 0, 0);
+    torqueGroup.add(poleN, poleS);
+
+    const trqBGroup = new THREE.Group();
+    for (let y = -0.9; y <= 0.9; y += 0.6) {
+      for (let z = -0.8; z <= 0.8; z += 0.8) {
+        const line = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-3.0, y, z), new THREE.Vector3(3.0, y, z)]),
+          new THREE.LineBasicMaterial({ color: '#0284c7', transparent: true, opacity: 0.42 })
+        );
+        const cone = new THREE.Mesh(bConeGeo, bConeMat);
+        cone.rotation.z = -Math.PI / 2;
+        cone.position.set(0, y, z);
+        trqBGroup.add(line, cone);
+      }
+    }
+    torqueGroup.add(trqBGroup);
+
+    // Rectangular Current Coil Pivoting around Vertical Y-Axis
+    const trqCoilPivot = new THREE.Group();
+    const coilW = 2.4, coilH = 2.4;
+    const armLeft = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, coilH, 16), copperMat);
+    armLeft.position.set(-coilW / 2, 0, 0);
+    const armRight = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, coilH, 16), copperMat);
+    armRight.position.set(coilW / 2, 0, 0);
+    const armTop = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, coilW, 16), copperMat);
+    armTop.rotation.z = Math.PI / 2;
+    armTop.position.set(0, coilH / 2, 0);
+    const armBot = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, coilW, 16), copperMat);
+    armBot.rotation.z = Math.PI / 2;
+    armBot.position.set(0, -coilH / 2, 0);
+
+    const trqAreaPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(coilW, coilH),
+      new THREE.MeshBasicMaterial({ color: '#fef08a', transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })
+    );
+
+    // Magnetic Dipole Moment Arrow m (Local +Z perpendicular to coil plane)
+    const trqDipoleArrow = createVectorArrow('#9333ea');
+    trqCoilPivot.add(armLeft, armRight, armTop, armBot, trqAreaPlane, trqDipoleArrow.group);
+    torqueGroup.add(trqCoilPivot);
+
+    // Magnetic Force Couple Arrows F1 & F2 acting on Left and Right Vertical Arms
+    const trqForce1Arrow = createVectorArrow('#059669');
+    const trqForce2Arrow = createVectorArrow('#059669');
+    torqueGroup.add(trqForce1Arrow.group, trqForce2Arrow.group);
+
+    // =========================================================================
+    // 8. DOM REFERENCES & 2D DIAGRAM CANVAS
+    // =========================================================================
+    const dom = {
+      modeCharge: document.getElementById('mode-charge'),
+      modeWire: document.getElementById('mode-wire'),
+      modeLoop: document.getElementById('mode-loop'),
+      modeTorque: document.getElementById('mode-torque'),
+
+      toggleHudBtn: document.getElementById('toggle-hud-btn'),
+      toggleControlsBtn: document.getElementById('toggle-controls-btn'),
+      formulaHud: document.getElementById('formula-hud'),
+      controlSidebar: document.getElementById('control-sidebar'),
+
+      toggleConceptBtn: document.getElementById('toggle-concept-btn'),
+      conceptTileBody: document.getElementById('concept-tile-body'),
+      diagramCanvas: document.getElementById('diagram-canvas'),
+      diagramCaption: document.getElementById('diagram-caption'),
+      selfExplainBox: document.getElementById('self-explain-box'),
+
+      hudCharge: document.getElementById('hud-charge'),
+      hudWire: document.getElementById('hud-wire'),
+      hudLoop: document.getElementById('hud-loop'),
+      hudTorque: document.getElementById('hud-torque'),
+
+      controlsCharge: document.getElementById('controls-charge'),
+      controlsWire: document.getElementById('controls-wire'),
+      controlsLoop: document.getElementById('controls-loop'),
+      controlsTorque: document.getElementById('controls-torque'),
+
+      // Charge HUD & Controls
+      chargePathTitle: document.getElementById('charge-path-title'),
+      chargeLiveEq: document.getElementById('charge-live-eq'),
+      chargePeriodEq: document.getElementById('charge-period-eq'),
+      hudRVal: document.getElementById('hud-r-val'),
+      hudPVal: document.getElementById('hud-p-val'),
+      hudFmVal: document.getElementById('hud-fm-val'),
+      btnChargeSign: document.getElementById('btn-charge-sign'),
+      btnChargePlay: document.getElementById('btn-charge-play'),
+      btnChargeClear: document.getElementById('btn-charge-clear'),
+      sliderPitch: document.getElementById('slider-pitch'),
+      valPitch: document.getElementById('val-pitch'),
+      sliderSpeed: document.getElementById('slider-speed'),
+      valSpeed: document.getElementById('val-speed'),
+      sliderChargeB: document.getElementById('slider-charge-b'),
+      valChargeB: document.getElementById('val-charge-b'),
+
+      // Wire HUD & Controls
+      wireDirTag: document.getElementById('wire-dir-tag'),
+      wireLiveEq: document.getElementById('wire-live-eq'),
+      hudWireI: document.getElementById('hud-wire-i'),
+      hudWireR: document.getElementById('hud-wire-r'),
+      hudWireB: document.getElementById('hud-wire-b'),
+      btnWireDir: document.getElementById('btn-wire-dir'),
+      sliderWireI: document.getElementById('slider-wire-i'),
+      valWireI: document.getElementById('val-wire-i'),
+      sliderWireR: document.getElementById('slider-wire-r'),
+      valWireR: document.getElementById('val-wire-r'),
+
+      // Loop HUD & Controls
+      loopLiveEq: document.getElementById('loop-live-eq'),
+      loopDipoleEq: document.getElementById('loop-dipole-eq'),
+      hudLoopB0: document.getElementById('hud-loop-b0'),
+      hudLoopBx: document.getElementById('hud-loop-bx'),
+      hudLoopM: document.getElementById('hud-loop-m'),
+      btnLoopDir: document.getElementById('btn-loop-dir'),
+      sliderLoopI: document.getElementById('slider-loop-i'),
+      valLoopI: document.getElementById('val-loop-i'),
+      sliderLoopR: document.getElementById('slider-loop-r'),
+      valLoopR: document.getElementById('val-loop-r'),
+      sliderLoopX: document.getElementById('slider-loop-x'),
+      valLoopX: document.getElementById('val-loop-x'),
+
+      // Torque HUD & Controls
+      trqStateTitle: document.getElementById('trq-state-title'),
+      trqLiveEq: document.getElementById('trq-live-eq'),
+      trqPotEq: document.getElementById('trq-pot-eq'),
+      hudTrqTheta: document.getElementById('hud-trq-theta'),
+      hudTrqTau: document.getElementById('hud-trq-tau'),
+      hudTrqU: document.getElementById('hud-trq-u'),
+      btnTrqOsc: document.getElementById('btn-trq-osc'),
+      btnTrqRev: document.getElementById('btn-trq-rev'),
+      sliderTrqTheta: document.getElementById('slider-trq-theta'),
+      valTrqTheta: document.getElementById('val-trq-theta'),
+      sliderTrqI: document.getElementById('slider-trq-i'),
+      valTrqI: document.getElementById('val-trq-i'),
+      sliderTrqB: document.getElementById('slider-trq-b'),
+      valTrqB: document.getElementById('val-trq-b'),
+
+      // Checkboxes
+      chkBField: document.getElementById('chk-bfield'),
+      chkVectors: document.getElementById('chk-vectors'),
+      chkTrail: document.getElementById('chk-trail'),
+      chkLabels: document.getElementById('chk-labels'),
+
+      // 3D Labels
+      lblParticle: document.getElementById('label-particle'),
+      lblVelVec: document.getElementById('label-vel-vec'),
+      lblForceVec: document.getElementById('label-force-vec'),
+      lblBField1: document.getElementById('label-bfield-1'),
+      lblWireCurr: document.getElementById('label-wire-curr'),
+      lblWireB: document.getElementById('label-wire-b'),
+      lblWireProbe: document.getElementById('label-wire-probe'),
+      lblLoopCurr: document.getElementById('label-loop-curr'),
+      lblLoopAxis: document.getElementById('label-loop-axis'),
+      lblLoopDipole: document.getElementById('label-loop-dipole'),
+      lblTrqN: document.getElementById('label-trq-n'),
+      lblTrqS: document.getElementById('label-trq-s'),
+      lblTrqF1: document.getElementById('label-trq-f1'),
+      lblTrqF2: document.getElementById('label-trq-f2'),
+      lblTrqM: document.getElementById('label-trq-m')
+    };
+
+    const diagCtx = dom.diagramCanvas.getContext('2d');
+
+    const anchors = {
+      particle: new THREE.Vector3(),
+      velVec: new THREE.Vector3(),
+      forceVec: new THREE.Vector3(),
+      bfield1: new THREE.Vector3(3.8, 3.4, 0),
+      wireCurr: new THREE.Vector3(0, 3.6, 0),
+      wireB: new THREE.Vector3(-2.8, 0.4, 0),
+      wireProbe: new THREE.Vector3(),
+      loopCurr: new THREE.Vector3(),
+      loopAxis: new THREE.Vector3(4.2, 0.55, 0),
+      loopDipole: new THREE.Vector3(),
+      trqN: new THREE.Vector3(-3.8, 1.75, 0),
+      trqS: new THREE.Vector3(3.8, 1.75, 0),
+      trqF1: new THREE.Vector3(),
+      trqF2: new THREE.Vector3(),
+      trqM: new THREE.Vector3()
+    };
+
+    const labelVis = {};
+
+    // =========================================================================
+    // 9. INTERACTIVE 2D PROFILE / DIAGRAM RENDERER (IN TOP-LEFT TILE)
+    // =========================================================================
+    function drawConceptDiagram() {
+      const w = dom.diagramCanvas.width;
+      const h = dom.diagramCanvas.height;
+      diagCtx.clearRect(0, 0, w, h);
+
+      // Subtle Grid
+      diagCtx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+      diagCtx.lineWidth = 1;
+      for (let x = 0; x <= w; x += 28) {
+        diagCtx.beginPath(); diagCtx.moveTo(x, 0); diagCtx.lineTo(x, h); diagCtx.stroke();
+      }
+      diagCtx.beginPath(); diagCtx.moveTo(0, h - 18); diagCtx.lineTo(w, h - 18); diagCtx.stroke();
+
+      if (state.mode === 'charge') {
+        dom.diagramCaption.textContent = 'Velocity Decomposition: v⊥ = v sin θ, v∥ = v cos θ';
+        const th = (state.pitchDeg * Math.PI) / 180;
+        const ox = 45, oy = h - 22;
+        // B axis (+Y)
+        diagCtx.strokeStyle = '#38bdf8'; diagCtx.lineWidth = 2;
+        diagCtx.beginPath(); diagCtx.moveTo(ox, oy); diagCtx.lineTo(ox, 24); diagCtx.stroke();
+        diagCtx.fillStyle = '#38bdf8'; diagCtx.font = 'bold 10px JetBrains Mono';
+        diagCtx.fillText('B (+Y)', ox - 16, 18);
+        // v vector
+        const len = 68;
+        const vx = ox + Math.sin(th) * len;
+        const vy = oy - Math.cos(th) * len;
+        diagCtx.strokeStyle = '#34d399'; diagCtx.lineWidth = 2.5;
+        diagCtx.beginPath(); diagCtx.moveTo(ox, oy); diagCtx.lineTo(vx, vy); diagCtx.stroke();
+        diagCtx.fillStyle = '#34d399';
+        diagCtx.fillText(`v (θ=${state.pitchDeg}°)`, vx + 6, vy + 4);
+        // Dashed components
+        diagCtx.setLineDash([3, 3]); diagCtx.strokeStyle = '#fbbf24';
+        diagCtx.beginPath(); diagCtx.moveTo(ox, vy); diagCtx.lineTo(vx, vy); diagCtx.stroke();
+        diagCtx.setLineDash([]);
+        diagCtx.fillStyle = '#fbbf24';
+        diagCtx.fillText('v⊥ (Circular)', ox + 85, 45);
+        diagCtx.fillText('v∥ (Pitch)', ox + 85, 62);
+      } else if (state.mode === 'wire') {
+        dom.diagramCaption.textContent = 'Radial Decay Graph: B(r) = μ₀I / 2πr ∝ 1/r';
+        diagCtx.strokeStyle = '#38bdf8'; diagCtx.lineWidth = 2.4;
+        diagCtx.beginPath();
+        for (let px = 22; px < w - 12; px++) {
+          const rNorm = 0.6 + ((px - 22) / (w - 34)) * 3.8;
+          const bNorm = Math.min(1, 0.85 / rNorm);
+          const py = (h - 20) - bNorm * (h - 38);
+          if (px === 22) diagCtx.moveTo(px, py);
+          else diagCtx.lineTo(px, py);
+        }
+        diagCtx.stroke();
+
+        // Highlight active r marker
+        const frac = (state.wireProbeR - 0.8) / (4.2 - 0.8);
+        const mx = 22 + frac * (w - 34);
+        const my = (h - 20) - Math.min(1, 0.85 / state.wireProbeR) * (h - 38);
+        diagCtx.fillStyle = '#c084fc';
+        diagCtx.beginPath(); diagCtx.arc(mx, my, 5, 0, Math.PI * 2); diagCtx.fill();
+        diagCtx.fillStyle = '#e2e8f0'; diagCtx.font = 'bold 10px JetBrains Mono';
+        diagCtx.fillText(`r = ${state.wireProbeR.toFixed(1)} cm`, mx - 24, Math.max(26, my - 9));
+      } else if (state.mode === 'loop') {
+        dom.diagramCaption.textContent = 'Axial Bell Curve: B(x) = μ₀NIR² / 2(R²+x²)^(3/2)';
+        const R = state.loopRadius;
+        diagCtx.strokeStyle = '#38bdf8'; diagCtx.lineWidth = 2.4;
+        diagCtx.beginPath();
+        for (let px = 16; px < w - 16; px++) {
+          const xVal = -4.5 + ((px - 16) / (w - 32)) * 9.0;
+          const ratio = Math.pow(R * R / (R * R + xVal * xVal), 1.5);
+          const py = (h - 20) - ratio * (h - 40);
+          if (px === 16) diagCtx.moveTo(px, py);
+          else diagCtx.lineTo(px, py);
+        }
+        diagCtx.stroke();
+
+        const frac = (state.loopAxialX + 4.5) / 9.0;
+        const mx = 16 + frac * (w - 32);
+        const ratio = Math.pow(R * R / (R * R + state.loopAxialX * state.loopAxialX), 1.5);
+        const my = (h - 20) - ratio * (h - 40);
+        diagCtx.fillStyle = '#34d399';
+        diagCtx.beginPath(); diagCtx.arc(mx, my, 5, 0, Math.PI * 2); diagCtx.fill();
+        diagCtx.fillStyle = '#e2e8f0'; diagCtx.font = 'bold 10px JetBrains Mono';
+        diagCtx.fillText(`x = ${state.loopAxialX.toFixed(1)} cm`, Math.min(w - 68, Math.max(12, mx - 24)), Math.max(26, my - 9));
+      } else {
+        dom.diagramCaption.textContent = 'Sinusoidal Torque Curve: τ(θ) = mB sin θ';
+        diagCtx.strokeStyle = '#c084fc'; diagCtx.lineWidth = 2.4;
+        diagCtx.beginPath();
+        for (let px = 16; px < w - 16; px++) {
+          const ang = ((px - 16) / (w - 32)) * Math.PI;
+          const py = (h - 20) - Math.sin(ang) * (h - 40);
+          if (px === 16) diagCtx.moveTo(px, py);
+          else diagCtx.lineTo(px, py);
+        }
+        diagCtx.stroke();
+
+        const frac = state.trqAngleDeg / 180;
+        const mx = 16 + frac * (w - 32);
+        const my = (h - 20) - Math.sin((state.trqAngleDeg * Math.PI) / 180) * (h - 40);
+        diagCtx.fillStyle = '#fbbf24';
+        diagCtx.beginPath(); diagCtx.arc(mx, my, 5, 0, Math.PI * 2); diagCtx.fill();
+        diagCtx.fillStyle = '#e2e8f0'; diagCtx.font = 'bold 10px JetBrains Mono';
+        diagCtx.fillText(`θ = ${state.trqAngleDeg.toFixed(0)}°`, Math.min(w - 58, Math.max(14, mx - 20)), Math.max(26, my - 9));
+      }
+    }
+
+    // =========================================================================
+    // 10. MODE 1 UPDATE: CHARGED PARTICLE IN UNIFORM MAGNETIC FIELD
+    // =========================================================================
+    function updateChargeInField(dt) {
+      chargeGroup.visible = true;
+      wireGroup.visible = false;
+      loopGroup.visible = false;
+      torqueGroup.visible = false;
+
+      Object.keys(labelVis).forEach((k) => (labelVis[k] = false));
+
+      const th = (state.pitchDeg * Math.PI) / 180;
+      const vPerp = state.speed * Math.sin(th);
+      const vPara = state.speed * Math.cos(th);
+
+      // Radius r = (m v sin θ) / (|q| B) (with m = 1, |q| = 1)
+      const r = vPerp / state.chargeB;
+      const omega = state.chargeSign * state.chargeB; // cyclotron angular frequency
+      const period = (2 * Math.PI) / state.chargeB;
+      const pitch = vPara * period;
+      const forceMag = state.speed * state.chargeB * Math.sin(th);
+
+      if (state.chargePlaying) {
+        state.particlePhase += omega * dt;
+        state.particleY += vPara * dt * 0.75;
+        if (state.particleY > 3.2) {
+          state.particleY = -3.0;
+          state.trailPoints = [];
+        }
+      }
+
+      const px = r * Math.cos(state.particlePhase);
+      const pz = r * Math.sin(state.particlePhase);
+      const py = state.pitchDeg === 90 ? 0 : state.particleY;
+
+      particleMesh.position.set(px, py, pz);
+      const pColor = state.chargeSign > 0 ? '#dc2626' : '#2563eb';
+      particleMat.color.set(pColor);
+      particleMat.emissive.set(pColor);
+      trailMat.color.set(pColor);
+
+      // Record Trail
+      if (state.chargePlaying && state.showTrail) {
+        state.trailPoints.push(new THREE.Vector3(px, py, pz));
+        if (state.trailPoints.length > 220) state.trailPoints.shift();
+      }
+      trailLine.visible = state.showTrail && state.trailPoints.length > 1;
+      if (trailLine.visible) {
+        trailLine.geometry.dispose();
+        trailLine.geometry = new THREE.BufferGeometry().setFromPoints(state.trailPoints);
+      }
+
+      // Instantaneous Velocity Vector v and Lorentz Force Fm = q(v × B)
+      const vx = -vPerp * Math.sin(state.particlePhase) * Math.sign(omega || 1);
+      const vz = vPerp * Math.cos(state.particlePhase) * Math.sign(omega || 1);
+      const velVec = new THREE.Vector3(vx, vPara, vz);
+      const bVec = new THREE.Vector3(0, state.chargeB, 0);
+      const forceVec = new THREE.Vector3().crossVectors(velVec, bVec).multiplyScalar(state.chargeSign);
+
+      const pPos = particleMesh.position;
+      setVectorArrow(velArrow, pPos, velVec, Math.min(1.8, state.speed * 0.45), state.showVectors);
+      setVectorArrow(forceArrow, pPos, forceVec, Math.min(1.8, forceMag * 0.45), state.showVectors && forceMag > 0.05);
+
+      chargeBGroup.visible = state.showBField;
+
+      // Sync UI & HUD
+      dom.valPitch.textContent = `${state.pitchDeg}°`;
+      dom.valSpeed.textContent = `${state.speed.toFixed(2)} m/s`;
+      dom.valChargeB.textContent = `${state.chargeB.toFixed(2)} T`;
+      dom.hudRVal.textContent = `${r.toFixed(2)} cm`;
+      dom.hudPVal.textContent = `${pitch.toFixed(2)} cm`;
+      dom.hudFmVal.textContent = `${forceMag.toFixed(2)} N`;
+      dom.chargeLiveEq.textContent = `r = ${r.toFixed(2)} cm | Pitch (p) = ${pitch.toFixed(2)} cm`;
+      dom.chargePeriodEq.textContent = `Time Period T = 2πm / |q|B = ${period.toFixed(2)} s (Independent of v!)`;
+
+      if (state.pitchDeg === 0) {
+        dom.chargePathTitle.textContent = 'Straight Line Undeviated (θ = 0°)';
+        dom.selfExplainBox.innerHTML = `<strong>Zero Magnetic Force (θ = 0°):</strong> Because velocity <strong>v</strong> is parallel to <strong>B</strong>, <strong>Fm = qvB sin(0°) = 0</strong>. The particle travels straight along the field lines without bending!`;
+      } else if (state.pitchDeg === 90) {
+        dom.chargePathTitle.textContent = 'Uniform Circular Motion (θ = 90°)';
+        dom.selfExplainBox.innerHTML = `<strong>Pure Circular Path (θ = 90°):</strong> Magnetic force acts radially inward as centripetal force (<strong>qvB = mv²/r</strong>). Notice that increasing speed <strong>v</strong> enlarges radius <strong>r</strong>, but the time period <strong>T</strong> stays constant!`;
+      } else {
+        dom.chargePathTitle.textContent = `Helical Trajectory (θ = ${state.pitchDeg}°)`;
+        dom.selfExplainBox.innerHTML = `<strong>Helical Path (0° &lt; θ &lt; 90°):</strong> The perpendicular component <strong>v sin θ</strong> drives circular rotation of radius <strong>r</strong>, while the parallel component <strong>v cos θ</strong> carries the charge upward with pitch <strong>p = v∥T</strong>.`;
+      }
+
+      dom.lblParticle.textContent = state.chargeSign > 0 ? '+q (Proton)' : '-q (Electron)';
+      dom.lblParticle.className = state.chargeSign > 0
+        ? 'scene-label bg-red-600 text-white border border-red-700'
+        : 'scene-label bg-blue-600 text-white border border-blue-700';
+
+      anchors.particle.copy(pPos).add(new THREE.Vector3(0, 0.45, 0));
+      anchors.velVec.copy(pPos).addScaledVector(velVec.clone().normalize(), 1.35);
+      anchors.forceVec.copy(pPos).addScaledVector(forceVec.lengthSq() > 0 ? forceVec.clone().normalize() : new THREE.Vector3(), 1.35);
+
+      labelVis.particle = state.showLabels;
+      labelVis.velVec = state.showLabels && state.showVectors;
+      labelVis.forceVec = state.showLabels && state.showVectors && forceMag > 0.05;
+      labelVis.bfield1 = state.showLabels && state.showBField;
+    }
+
+    // =========================================================================
+    // 11. MODE 2 UPDATE: STRAIGHT CURRENT-CARRYING CONDUCTOR
+    // =========================================================================
+    function updateStraightWire(dt) {
+      chargeGroup.visible = false;
+      wireGroup.visible = true;
+      loopGroup.visible = false;
+      torqueGroup.visible = false;
+
+      Object.keys(labelVis).forEach((k) => (labelVis[k] = false));
+
+      const dirSign = state.wireDirUp ? 1 : -1;
+      const bMicroT = (20.0 * state.wireCurrent) / state.wireProbeR; // μ₀I / 2πr in μT
+
+      // Animate current beads inside wire
+      wireBeads.forEach((b) => {
+        b.mesh.visible = state.showTrail;
+        b.y += dirSign * state.wireCurrent * dt * 0.45;
+        if (b.y > 3.4) b.y = -3.4;
+        if (b.y < -3.4) b.y = 3.4;
+        b.mesh.position.y = b.y;
+      });
+
+      // Current Arrow on Wire
+      setVectorArrow(wireCurrArrow, new THREE.Vector3(0.45, -dirSign * 1.4, 0), new THREE.Vector3(0, dirSign, 0), 2.8, state.showVectors);
+
+      // Concentric B-field rings & Right-Hand Thumb Rule direction cones
+      wireRingsGroup.visible = state.showBField;
+      wireRingArrows.forEach(({ cone, r, ang }) => {
+        // When thumb points +Y, fingers curl CCW viewed from +Y: tangent in XZ is (+sin(ang), 0, -cos(ang))
+        const tx = dirSign * Math.sin(ang);
+        const tz = -dirSign * Math.cos(ang);
+        cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(tx, 0, tz));
+      });
+
+      // Radial Probe P at (r, 0, 0) and Tangential Field B(r)
+      const rWorld = state.wireProbeR;
+      probeSphere.position.set(rWorld, 0, 0);
+      radialLine.geometry.dispose();
+      radialLine.geometry = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(rWorld, 0, 0)
+      ]);
+      radialLine.computeLineDistances();
+
+      const bVecLen = Math.min(2.4, Math.max(0.45, bMicroT * 0.022));
+      setVectorArrow(probeBVec, new THREE.Vector3(rWorld, 0, 0), new THREE.Vector3(0, 0, -dirSign), bVecLen, state.showVectors);
+
+      // Sync UI & HUD
+      dom.valWireI.textContent = `${state.wireCurrent.toFixed(1)} A`;
+      dom.valWireR.textContent = `${state.wireProbeR.toFixed(1)} cm`;
+      dom.hudWireI.textContent = `${state.wireCurrent.toFixed(1)} A`;
+      dom.hudWireR.textContent = `${state.wireProbeR.toFixed(1)} cm`;
+      dom.hudWireB.textContent = `${bMicroT.toFixed(1)} μT`;
+      dom.wireDirTag.textContent = state.wireDirUp ? 'Thumb ↑ ⇒ Fingers CCW' : 'Thumb ↓ ⇒ Fingers CW';
+      dom.wireLiveEq.textContent = `B(r = ${state.wireProbeR.toFixed(1)} cm) = (4π×10⁻⁷ × ${state.wireCurrent.toFixed(1)}) / (2π × ${(state.wireProbeR / 100).toFixed(3)}) = ${bMicroT.toFixed(1)} μT`;
+
+      dom.selfExplainBox.innerHTML = `<strong>Right-Hand Thumb Rule:</strong> Point your right thumb in the direction of current <strong>I (${state.wireDirUp ? 'upward ↑' : 'downward ↓'})</strong>; your curled fingers give the circular magnetic field lines! Notice how <strong>B ∝ 1/r</strong> drops rapidly as probe <strong>P</strong> moves outward.`;
+
+      dom.lblWireCurr.textContent = state.wireDirUp ? `Current I = ${state.wireCurrent.toFixed(1)} A ↑` : `Current I = ${state.wireCurrent.toFixed(1)} A ↓`;
+      dom.lblWireProbe.textContent = `Probe P (r = ${state.wireProbeR.toFixed(1)} cm, B = ${bMicroT.toFixed(1)} μT)`;
+
+      anchors.wireCurr.set(0.65, 1.8, 0);
+      anchors.wireB.set(-2.9, 0.45, 0);
+      anchors.wireProbe.set(rWorld, 0.55, 0);
+
+      labelVis.wireCurr = state.showLabels;
+      labelVis.wireB = state.showLabels && state.showBField;
+      labelVis.wireProbe = state.showLabels;
+    }
+
+    // =========================================================================
+    // 12. MODE 3 UPDATE: CIRCULAR CURRENT-CARRYING LOOP
+    // =========================================================================
+    let lastLoopRadius = 2.0;
+    function updateCircularLoop(dt) {
+      chargeGroup.visible = false;
+      wireGroup.visible = false;
+      loopGroup.visible = true;
+      torqueGroup.visible = false;
+
+      Object.keys(labelVis).forEach((k) => (labelVis[k] = false));
+
+      const R = state.loopRadius;
+      if (Math.abs(R - lastLoopRadius) > 0.01) {
+        loopTorus.geometry.dispose();
+        loopTorus.geometry = new THREE.TorusGeometry(R, 0.11, 18, 64);
+        lastLoopRadius = R;
+      }
+
+      const dirSign = state.loopCCW ? 1 : -1;
+      // Animate current beads around YZ circle of radius R
+      loopBeads.forEach((b) => {
+        b.mesh.visible = state.showTrail;
+        b.angle += dirSign * state.loopCurrent * dt * 0.42;
+        b.mesh.position.set(0, Math.sin(b.angle) * R, Math.cos(b.angle) * R);
+      });
+
+      // Axial Field Formula: B(x) = μ₀ I R² / 2(R² + x²)^(3/2)
+      // In μT (for I in A, R & x in cm): B0 = 20π * I / R
+      const bCenter = (20 * Math.PI * state.loopCurrent) / R;
+      const x = state.loopAxialX;
+      const bAxial = bCenter * Math.pow((R * R) / (R * R + x * x), 1.5);
+      const areaM2 = Math.PI * (R / 100) * (R / 100);
+      const dipoleM = state.loopCurrent * areaM2;
+
+      loopBFieldGroup.visible = state.showBField;
+      loopBCones.forEach((c) => {
+        c.rotation.z = dirSign > 0 ? -Math.PI / 2 : Math.PI / 2;
+      });
+
+      // Axial Probe & Field Vector
+      loopProbe.position.set(x, 0, 0);
+      const axialArrowLen = Math.min(2.4, Math.max(0.35, bAxial * 0.012));
+      setVectorArrow(loopAxialBArrow, new THREE.Vector3(x, 0, 0), new THREE.Vector3(dirSign, 0, 0), axialArrowLen, state.showVectors);
+
+      // Magnetic Dipole Moment Vector m = I * A
+      setVectorArrow(loopDipoleArrow, new THREE.Vector3(0, R + 0.35, 0), new THREE.Vector3(dirSign, 0, 0), 1.6, state.showVectors);
+
+      // Sync UI & HUD
+      dom.valLoopI.textContent = `${state.loopCurrent.toFixed(1)} A`;
+      dom.valLoopR.textContent = `${R.toFixed(1)} cm`;
+      dom.valLoopX.textContent = Math.abs(x) < 0.05 ? '0.0 cm (Center)' : `${x.toFixed(1)} cm`;
+      dom.hudLoopB0.textContent = `${bCenter.toFixed(1)} μT`;
+      dom.hudLoopBx.textContent = `${bAxial.toFixed(1)} μT`;
+      dom.hudLoopM.textContent = `${(dipoleM * 1000).toFixed(2)} mA·m²`;
+      dom.loopLiveEq.textContent = `Center B(0) = ${bCenter.toFixed(1)} μT | At x = ${x.toFixed(1)} cm: B(x) = ${bAxial.toFixed(1)} μT`;
+      dom.loopDipoleEq.textContent = `Magnetic Dipole Moment m = I·A = ${(dipoleM * 1000).toFixed(2)} mA·m² (${dirSign > 0 ? '+X Face = N' : '-X Face = N'})`;
+
+      dom.selfExplainBox.innerHTML = `<strong>Circular Loop as a Magnetic Dipole:</strong> Using the Right-Hand Curl Rule, curling your fingers along the loop current points your thumb along the <strong>Magnetic Dipole Moment (m)</strong>! The field peaks at the center (<strong>x = 0</strong>) and decays symmetrically on both sides.`;
+
+      anchors.loopCurr.set(0, -R - 0.45, 0);
+      anchors.loopDipole.set(dirSign * 1.1, R + 0.78, 0);
+      anchors.loopAxis.set(x, 0.65, 0);
+      dom.lblLoopAxis.textContent = `B(x = ${x.toFixed(1)} cm) = ${bAxial.toFixed(1)} μT`;
+
+      labelVis.loopCurr = state.showLabels;
+      labelVis.loopDipole = state.showLabels && state.showVectors;
+      labelVis.loopAxis = state.showLabels;
+    }
+
+    // =========================================================================
+    // 13. MODE 4 UPDATE: TORQUE ON CURRENT-CARRYING LOOP (τ = m × B)
+    // =========================================================================
+    function updateTorqueOnLoop(dt) {
+      chargeGroup.visible = false;
+      wireGroup.visible = false;
+      loopGroup.visible = false;
+      torqueGroup.visible = true;
+
+      Object.keys(labelVis).forEach((k) => (labelVis[k] = false));
+
+      const N = 20;
+      const A = 0.04; // m^2 (20cm x 20cm)
+      const L = 0.20; // m
+      const mMag = N * state.trqCurrent * A;
+
+      if (state.trqOscillating) {
+        const thRad = (state.trqAngleDeg * Math.PI) / 180;
+        const alpha = -4.5 * Math.sin(thRad); // restoring angular acceleration
+        state.trqOmega = (state.trqOmega + alpha * dt) * 0.992;
+        state.trqAngleDeg += ((state.trqOmega * 180) / Math.PI) * dt;
+        dom.sliderTrqTheta.value = Math.max(0, Math.min(180, Math.abs(state.trqAngleDeg)));
+      }
+
+      const theta = (state.trqAngleDeg * Math.PI) / 180;
+      // Rotate coil around Y-axis so Dipole Moment m (local +Z) makes angle theta with B (+X)
+      // Local +Z rotated around +Y by phi points along (sin(phi), 0, cos(phi)).
+      // For angle theta between m and +X: cos(theta) = sin(phi) => phi = PI/2 - theta!
+      trqCoilPivot.rotation.y = Math.PI / 2 - theta;
+
+      const torqueVal = mMag * state.trqB * Math.sin(theta) * state.trqCurrentDir;
+      const potEnergy = -mMag * state.trqB * Math.cos(theta) * state.trqCurrentDir;
+      const sideForce = N * state.trqCurrent * L * state.trqB;
+
+      // Dipole Moment Arrow m (local +Z, length 1.8)
+      setVectorArrow(trqDipoleArrow, new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, state.trqCurrentDir), 1.85, state.showVectors);
+
+      // Force Couple F1 (on left arm) & F2 (on right arm): F = I(L × B) -> ±Z directions
+      const armOffset = new THREE.Vector3((coilW / 2) * Math.sin(theta), 0, -(coilW / 2) * Math.cos(theta));
+      const fLen = Math.min(1.8, sideForce * 0.55);
+      setVectorArrow(trqForce1Arrow, armOffset, new THREE.Vector3(0, 0, state.trqCurrentDir), fLen, state.showVectors);
+      setVectorArrow(trqForce2Arrow, armOffset.clone().negate(), new THREE.Vector3(0, 0, -state.trqCurrentDir), fLen, state.showVectors);
+
+      trqBGroup.visible = state.showBField;
+
+      // Sync UI & HUD
+      dom.valTrqTheta.textContent = `${state.trqAngleDeg.toFixed(0)}°`;
+      dom.valTrqI.textContent = `${state.trqCurrent.toFixed(1)} A`;
+      dom.valTrqB.textContent = `${state.trqB.toFixed(2)} T`;
+      dom.hudTrqTheta.textContent = `${state.trqAngleDeg.toFixed(0)}°`;
+      dom.hudTrqTau.textContent = `${torqueVal.toFixed(2)} N·m`;
+      dom.hudTrqU.textContent = `${potEnergy.toFixed(2)} J`;
+      dom.trqLiveEq.textContent = `τ = ${N} × ${state.trqCurrent.toFixed(1)} × ${A} × ${state.trqB.toFixed(2)} × sin(${state.trqAngleDeg.toFixed(0)}°) = ${torqueVal.toFixed(2)} N·m`;
+      dom.trqPotEq.textContent = `Couple Forces: F₁ = F₂ = ${sideForce.toFixed(2)} N | Energy U = -mB cos θ = ${potEnergy.toFixed(2)} J`;
+
+      if (Math.abs(state.trqAngleDeg) < 3) {
+        dom.trqStateTitle.textContent = 'Stable Equilibrium (θ = 0°, τ = 0, Min Energy U)';
+        dom.selfExplainBox.innerHTML = `<strong>Stable Equilibrium (θ = 0°):</strong> The magnetic dipole moment <strong>m</strong> aligns parallel to <strong>B</strong>! Forces F₁ and F₂ pull outward collinearly with zero moment arm, so <strong>Torque τ = 0</strong> and potential energy <strong>U = -mB</strong> is minimum.`;
+      } else if (Math.abs(state.trqAngleDeg - 90) < 4) {
+        dom.trqStateTitle.textContent = 'Maximum Torque (θ = 90°, Coil Plane ∥ to B)';
+        dom.selfExplainBox.innerHTML = `<strong>Maximum Torque (θ = 90°):</strong> When the coil plane lies parallel to <strong>B</strong> (so normal <strong>m ⊥ B</strong>), the perpendicular distance between equal and opposite forces F₁ and F₂ is maximum (width <em>b</em>), producing peak torque <strong>τ = NIAB</strong>!`;
+      } else if (Math.abs(state.trqAngleDeg - 180) < 3) {
+        dom.trqStateTitle.textContent = 'Unstable Equilibrium (θ = 180°, τ = 0, Max Energy U)';
+        dom.selfExplainBox.innerHTML = `<strong>Unstable Equilibrium (θ = 180°):</strong> Dipole moment <strong>m</strong> points opposite to <strong>B</strong> (<strong>U = +mB</strong> maximum). Any slight nudge flips the coil 180° back toward stable equilibrium!`;
+      } else {
+        dom.trqStateTitle.textContent = `Restoring Torque Acting (τ = ${torqueVal.toFixed(2)} N·m)`;
+        dom.selfExplainBox.innerHTML = `<strong>Force Couple (Net F = 0, Torque τ ≠ 0):</strong> Equal and opposite magnetic forces <strong>F₁ &amp; F₂</strong> act on the vertical arms of the loop, forming a couple that rotates the loop so <strong>m</strong> aligns with <strong>B</strong>.`;
+      }
+
+      anchors.trqF1.copy(armOffset).add(new THREE.Vector3(0, 0.35, state.trqCurrentDir * 1.1));
+      anchors.trqF2.copy(armOffset.clone().negate()).add(new THREE.Vector3(0, 0.35, -state.trqCurrentDir * 1.1));
+      anchors.trqM.set(Math.cos(theta) * 1.7 * state.trqCurrentDir, 0.35, Math.sin(theta) * 1.7 * state.trqCurrentDir);
+
+      labelVis.trqN = state.showLabels;
+      labelVis.trqS = state.showLabels;
+      labelVis.trqF1 = state.showLabels && state.showVectors;
+      labelVis.trqF2 = state.showLabels && state.showVectors;
+      labelVis.trqM = state.showLabels && state.showVectors;
+    }
+
+    // =========================================================================
+    // 14. PROJECT 3D LABEL ANCHORS TO SCREEN
+    // =========================================================================
+    const projVec = new THREE.Vector3();
+    function updateScreenLabels() {
+      function place(el, anchor, show) {
+        if (!show) {
+          el.style.opacity = '0';
+          return;
+        }
+        projVec.copy(anchor).project(camera);
+        if (projVec.z > 1) {
+          el.style.opacity = '0';
+          return;
+        }
+        el.style.left = `${(projVec.x * 0.5 + 0.5) * window.innerWidth}px`;
+        el.style.top = `${(-projVec.y * 0.5 + 0.5) * window.innerHeight}px`;
+        el.style.opacity = '1';
+      }
+
+      place(dom.lblParticle, anchors.particle, labelVis.particle);
+      place(dom.lblVelVec, anchors.velVec, labelVis.velVec);
+      place(dom.lblForceVec, anchors.forceVec, labelVis.forceVec);
+      place(dom.lblBField1, anchors.bfield1, labelVis.bfield1);
+
+      place(dom.lblWireCurr, anchors.wireCurr, labelVis.wireCurr);
+      place(dom.lblWireB, anchors.wireB, labelVis.wireB);
+      place(dom.lblWireProbe, anchors.wireProbe, labelVis.wireProbe);
+
+      place(dom.lblLoopCurr, anchors.loopCurr, labelVis.loopCurr);
+      place(dom.lblLoopAxis, anchors.loopAxis, labelVis.loopAxis);
+      place(dom.lblLoopDipole, anchors.loopDipole, labelVis.loopDipole);
+
+      place(dom.lblTrqN, anchors.trqN, labelVis.trqN);
+      place(dom.lblTrqS, anchors.trqS, labelVis.trqS);
+      place(dom.lblTrqF1, anchors.trqF1, labelVis.trqF1);
+      place(dom.lblTrqF2, anchors.trqF2, labelVis.trqF2);
+      place(dom.lblTrqM, anchors.trqM, labelVis.trqM);
+    }
+
+    // =========================================================================
+    // 15. MODE SWITCHING & EVENT LISTENERS
+    // =========================================================================
+    function switchMode(newMode) {
+      state.mode = newMode;
+
+      dom.hudCharge.classList.toggle('hidden', newMode !== 'charge');
+      dom.hudWire.classList.toggle('hidden', newMode !== 'wire');
+      dom.hudLoop.classList.toggle('hidden', newMode !== 'loop');
+      dom.hudTorque.classList.toggle('hidden', newMode !== 'torque');
+
+      dom.controlsCharge.classList.toggle('hidden', newMode !== 'charge');
+      dom.controlsWire.classList.toggle('hidden', newMode !== 'wire');
+      dom.controlsLoop.classList.toggle('hidden', newMode !== 'loop');
+      dom.controlsTorque.classList.toggle('hidden', newMode !== 'torque');
+
+      [
+        { id: 'mode-charge', mode: 'charge' },
+        { id: 'mode-wire', mode: 'wire' },
+        { id: 'mode-loop', mode: 'loop' },
+        { id: 'mode-torque', mode: 'torque' }
+      ].forEach(({ id, mode }) => {
+        const btn = document.getElementById(id);
+        if (state.mode === mode) {
+          btn.className = 'mode-btn px-3 py-1.5 rounded-full text-xs font-bold bg-red-600 text-white shadow-sm transition whitespace-nowrap';
+        } else {
+          btn.className = 'mode-btn px-3 py-1.5 rounded-full text-xs font-bold text-slate-700 hover:bg-slate-100 transition whitespace-nowrap';
+        }
+      });
+
+      if (newMode === 'charge') {
+        setCameraView(new THREE.Vector3(5.5, 4.6, 11.5), new THREE.Vector3(0, 0, 0), 'cam-3d');
+      } else if (newMode === 'wire') {
+        setCameraView(new THREE.Vector3(4.5, 4.8, 9.8), new THREE.Vector3(0, 0, 0), 'cam-3d');
+      } else if (newMode === 'loop') {
+        setCameraView(new THREE.Vector3(4.8, 3.2, 10.2), new THREE.Vector3(0, 0, 0), 'cam-3d');
+      } else {
+        setCameraView(new THREE.Vector3(3.8, 4.2, 10.2), new THREE.Vector3(0, 0, 0), 'cam-3d');
+      }
+    }
+
+    dom.modeCharge.addEventListener('click', () => switchMode('charge'));
+    dom.modeWire.addEventListener('click', () => switchMode('wire'));
+    dom.modeLoop.addEventListener('click', () => switchMode('loop'));
+    dom.modeTorque.addEventListener('click', () => switchMode('torque'));
+
+    dom.toggleHudBtn.addEventListener('click', () => {
+      state.hudVisible = !state.hudVisible;
+      dom.formulaHud.classList.toggle('translate-y-[135%]', !state.hudVisible);
+      dom.formulaHud.classList.toggle('opacity-0', !state.hudVisible);
+      dom.toggleHudBtn.textContent = state.hudVisible ? 'Hide Formula HUD' : 'Show Formula HUD';
+    });
+
+    dom.toggleControlsBtn.addEventListener('click', () => {
+      state.controlsVisible = !state.controlsVisible;
+      dom.controlSidebar.classList.toggle('translate-x-[115%]', !state.controlsVisible);
+      dom.toggleControlsBtn.textContent = state.controlsVisible ? 'Hide Controls' : 'Show Controls';
+    });
+
+    dom.toggleConceptBtn.addEventListener('click', () => {
+      state.conceptMinimized = !state.conceptMinimized;
+      dom.conceptTileBody.classList.toggle('hidden', state.conceptMinimized);
+      dom.toggleConceptBtn.textContent = state.conceptMinimized ? 'Expand' : 'Minimize';
+    });
+
+    // Mode 1 Listeners
+    dom.btnChargeSign.addEventListener('click', () => {
+      state.chargeSign *= -1;
+      state.trailPoints = [];
+      dom.btnChargeSign.textContent = state.chargeSign > 0 ? '+q (Proton)' : '-q (Electron)';
+      dom.btnChargeSign.className = state.chargeSign > 0
+        ? 'py-1.5 px-2 rounded-lg bg-red-600 text-white text-[11px] font-bold shadow-sm transition'
+        : 'py-1.5 px-2 rounded-lg bg-blue-600 text-white text-[11px] font-bold shadow-sm transition';
+    });
+    dom.btnChargePlay.addEventListener('click', () => {
+      state.chargePlaying = !state.chargePlaying;
+      dom.btnChargePlay.textContent = state.chargePlaying ? '⏸ Pause' : '▶ Play';
+    });
+    dom.btnChargeClear.addEventListener('click', () => {
+      state.particlePhase = 0;
+      state.particleY = -2.6;
+      state.trailPoints = [];
+    });
+    dom.sliderPitch.addEventListener('input', (e) => {
+      state.pitchDeg = parseInt(e.target.value, 10);
+      state.trailPoints = [];
+    });
+    document.querySelectorAll('.pitch-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.pitchDeg = parseInt(btn.dataset.pitch, 10);
+        dom.sliderPitch.value = state.pitchDeg;
+        state.particleY = -2.4;
+        state.trailPoints = [];
+      });
+    });
+    dom.sliderSpeed.addEventListener('input', (e) => { state.speed = parseFloat(e.target.value); state.trailPoints = []; });
+    dom.sliderChargeB.addEventListener('input', (e) => { state.chargeB = parseFloat(e.target.value); state.trailPoints = []; });
+
+    // Mode 2 Listeners
+    dom.btnWireDir.addEventListener('click', () => {
+      state.wireDirUp = !state.wireDirUp;
+      dom.btnWireDir.textContent = state.wireDirUp
+        ? '⇅ Reverse Current Direction (Currently ↑ +Y)'
+        : '⇅ Reverse Current Direction (Currently ↓ -Y)';
+    });
+    dom.sliderWireI.addEventListener('input', (e) => { state.wireCurrent = parseFloat(e.target.value); });
+    dom.sliderWireR.addEventListener('input', (e) => { state.wireProbeR = parseFloat(e.target.value); });
+
+    // Mode 3 Listeners
+    dom.btnLoopDir.addEventListener('click', () => { state.loopCCW = !state.loopCCW; });
+    dom.sliderLoopI.addEventListener('input', (e) => { state.loopCurrent = parseFloat(e.target.value); });
+    dom.sliderLoopR.addEventListener('input', (e) => { state.loopRadius = parseFloat(e.target.value); });
+    dom.sliderLoopX.addEventListener('input', (e) => { state.loopAxialX = parseFloat(e.target.value); });
+
+    // Mode 4 Listeners
+    dom.btnTrqOsc.addEventListener('click', () => {
+      state.trqOscillating = !state.trqOscillating;
+      state.trqOmega = 0;
+      dom.btnTrqOsc.textContent = state.trqOscillating ? '⏸ Stop Oscillation' : '▶ Release Loop (Torque)';
+    });
+    dom.btnTrqRev.addEventListener('click', () => { state.trqCurrentDir *= -1; });
+    dom.sliderTrqTheta.addEventListener('input', (e) => {
+      state.trqOscillating = false;
+      dom.btnTrqOsc.textContent = '▶ Release Loop (Torque)';
+      state.trqAngleDeg = parseFloat(e.target.value);
+    });
+    document.querySelectorAll('.trq-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.trqOscillating = false;
+        dom.btnTrqOsc.textContent = '▶ Release Loop (Torque)';
+        state.trqAngleDeg = parseFloat(btn.dataset.trq);
+        dom.sliderTrqTheta.value = state.trqAngleDeg;
+      });
+    });
+    dom.sliderTrqI.addEventListener('input', (e) => { state.trqCurrent = parseFloat(e.target.value); });
+    dom.sliderTrqB.addEventListener('input', (e) => { state.trqB = parseFloat(e.target.value); });
+
+    // Overlays
+    dom.chkBField.addEventListener('change', (e) => { state.showBField = e.target.checked; });
+    dom.chkVectors.addEventListener('change', (e) => { state.showVectors = e.target.checked; });
+    dom.chkTrail.addEventListener('change', (e) => { state.showTrail = e.target.checked; });
+    dom.chkLabels.addEventListener('change', (e) => { state.showLabels = e.target.checked; });
+
+    // Camera Quick Views
+    function setCameraView(pos, target, activeBtnId) {
+      cameraLerpTarget = pos;
+      controlsLerpTarget = target;
+      document.querySelectorAll('.cam-btn').forEach((b) => {
+        b.className = 'cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100 transition';
+      });
+      const active = document.getElementById(activeBtnId);
+      if (active && activeBtnId !== 'cam-reset') {
+        active.className = 'cam-btn flex-1 py-1 px-1.5 rounded-lg text-[11px] font-bold bg-blue-600 text-white shadow-sm transition';
+      }
+    }
+
+    document.getElementById('cam-3d').addEventListener('click', () => switchMode(state.mode));
+    document.getElementById('cam-top').addEventListener('click', () => {
+      setCameraView(new THREE.Vector3(0, 14.5, 0.5), new THREE.Vector3(0, 0, 0), 'cam-top');
+    });
+    document.getElementById('cam-side').addEventListener('click', () => {
+      setCameraView(new THREE.Vector3(0, 0.4, 13.8), new THREE.Vector3(0, 0, 0), 'cam-side');
+    });
+    document.getElementById('cam-reset').addEventListener('click', () => switchMode(state.mode));
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 16. MAIN ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (cameraLerpTarget && controlsLerpTarget) {
+        camera.position.lerp(cameraLerpTarget, 0.1);
+        controls.target.lerp(controlsLerpTarget, 0.1);
+        if (camera.position.distanceTo(cameraLerpTarget) < 0.03) {
+          camera.position.copy(cameraLerpTarget);
+          controls.target.copy(controlsLerpTarget);
+          cameraLerpTarget = null;
+          controlsLerpTarget = null;
+        }
+      }
+
+      if (state.mode === 'charge') updateChargeInField(dt);
+      else if (state.mode === 'wire') updateStraightWire(dt);
+      else if (state.mode === 'loop') updateCircularLoop(dt);
+      else updateTorqueOnLoop(dt);
+
+      drawConceptDiagram();
+      controls.update();
+      updateScreenLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      const qrContainer = document.getElementById('footer-qrcode');
+      if (qrContainer && typeof QRCode !== 'undefined') {
+        qrContainer.innerHTML = '';
+        new QRCode(qrContainer, {
+          text: 'https://physicsnaveenified.github.io/main/',
+          width: 40,
+          height: 40,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+
+      switchMode('charge');
+      animate();
+    };
+  </script>
+</body>
+</html>

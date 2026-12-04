@@ -1,0 +1,1486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>3D Atomic Structure (Z=1–20) &amp; Nuclear Reactions Lab — PhysicsNaveenified</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap');
+
+  :root {
+    --bg: #FFFFFF;
+    --panel: rgba(255, 255, 255, 0.94);
+    --panel-border: #CBD5E1;
+    --text: #0F172A;
+    --muted: #475569;
+    --accent: #0284C7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  /* Vibrant Top Navigation Header */
+  header {
+    height: 58px;
+    background: #FFFFFF;
+    border-bottom: 2px solid #E2E8F0;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    flex-shrink: 0;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #2563EB, #06B6D4);
+    color: #FFFFFF;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    font-size: 16px;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+  }
+  .brand h1 {
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .brand p {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .tab-bar {
+    display: flex;
+    gap: 8px;
+    background: #F1F5F9;
+    padding: 4px;
+    border-radius: 999px;
+    border: 1.5px solid #CBD5E1;
+  }
+
+  .tab-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    padding: 6px 18px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .tab-btn.active {
+    background: linear-gradient(135deg, #2563EB, #0284C7);
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+  }
+
+  /* Main Workspace */
+  .workspace {
+    position: relative;
+    flex: 1;
+    width: 100%;
+    background: #FFFFFF;
+    overflow: hidden;
+  }
+
+  #three-container {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #three-container:active { cursor: grabbing; }
+
+  /* Floating High-Contrast White Cards */
+  .hud-left {
+    position: absolute;
+    top: 12px;
+    left: 14px;
+    width: 330px;
+    max-height: calc(100% - 24px);
+    background: var(--panel);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+    overflow-y: auto;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    z-index: 10;
+  }
+
+  .hud-right {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    width: 290px;
+    max-height: calc(100% - 24px);
+    background: var(--panel);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid var(--panel-border);
+    border-radius: 16px;
+    padding: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+    z-index: 10;
+  }
+
+  .section-label {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #0284C7;
+    margin-bottom: 5px;
+  }
+
+  /* Colorful Periodic Grid 1-20 */
+  .ptable-grid {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+  }
+
+  .el-cell {
+    aspect-ratio: 1;
+    border: 1.5px solid #CBD5E1;
+    border-radius: 7px;
+    background: #F8FAFC;
+    color: #0F172A;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    padding: 1px;
+  }
+  .el-cell:hover {
+    border-color: #2563EB;
+    background: #EFF6FF;
+    transform: translateY(-1px);
+  }
+  .el-cell.active {
+    background: linear-gradient(135deg, #2563EB, #06B6D4);
+    border-color: #1D4ED8;
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.35);
+  }
+  .el-cell .z-num { font-size: 8.5px; font-weight: 700; opacity: 0.85; line-height: 1; }
+  .el-cell .sym { font-size: 11.5px; font-weight: 800; line-height: 1.15; }
+  .el-spacer { visibility: hidden; }
+
+  /* Colorful Buttons */
+  .btn-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    flex: 1;
+    min-width: 90px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: 1.5px solid #CBD5E1;
+    background: #F8FAFC;
+    color: #0F172A;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    text-align: center;
+  }
+  .ctrl-btn:hover { background: #E2E8F0; }
+  .ctrl-btn.active {
+    background: linear-gradient(135deg, #2563EB, #0284C7);
+    border-color: #1D4ED8;
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(37, 99, 235, 0.25);
+  }
+  .ctrl-btn.warn.active, .ctrl-btn.fire {
+    background: linear-gradient(135deg, #F97316, #EF4444);
+    border-color: #DC2626;
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(239, 68, 68, 0.28);
+  }
+  .ctrl-btn.fusion {
+    background: linear-gradient(135deg, #7C3AED, #2563EB);
+    border-color: #6D28D9;
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(124, 58, 237, 0.28);
+  }
+
+  /* Element Banner & Stats */
+  .element-banner {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    background: linear-gradient(135deg, #EFF6FF, #F0FDF4);
+    border: 1.5px solid #BFDBFE;
+    border-radius: 11px;
+    padding: 9px;
+  }
+  .big-symbol {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563EB, #06B6D4);
+    color: #FFFFFF;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 10px rgba(37, 99, 235, 0.25);
+  }
+  .big-symbol span:first-child { font-size: 10px; font-weight: 700; opacity: 0.9; }
+  .big-symbol span:last-child { font-size: 20px; font-weight: 800; }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .stat-box {
+    background: #F8FAFC;
+    border: 1.5px solid #E2E8F0;
+    border-radius: 9px;
+    padding: 6px 5px;
+    text-align: center;
+  }
+  .stat-box .val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+  .stat-box .lbl {
+    font-size: 10.5px;
+    font-weight: 600;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .config-box {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    background: #F0F9FF;
+    border: 1.5px solid #BAE6FD;
+    border-radius: 9px;
+    padding: 8px 10px;
+    color: #0369A1;
+    line-height: 1.5;
+  }
+
+  /* Aufbau Boxes */
+  .aufbau-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .subshell-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    padding: 4px 8px;
+    border-radius: 7px;
+  }
+  .subshell-name {
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 700;
+    width: 32px;
+    color: #0F172A;
+  }
+  .orb-boxes {
+    display: flex;
+    gap: 4px;
+  }
+  .orb-box {
+    width: 25px;
+    height: 21px;
+    border: 1.5px solid #94A3B8;
+    border-radius: 5px;
+    background: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #2563EB;
+  }
+  .orb-box.filled {
+    border-color: #2563EB;
+    background: #DBEAFE;
+  }
+
+  .legend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #334155;
+    padding-top: 6px;
+    border-top: 1px solid #E2E8F0;
+  }
+  .dot {
+    display: inline-block;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    margin-right: 5px;
+    vertical-align: middle;
+  }
+
+  .slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .slider-wrap input[type="range"] {
+    width: 100%;
+    accent-color: #2563EB;
+    cursor: pointer;
+  }
+
+  .eq-card {
+    background: #FFFBEB;
+    border: 1.5px solid #FCD34D;
+    border-radius: 10px;
+    padding: 8px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: #92400E;
+  }
+
+  .hint-pill {
+    position: absolute;
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255, 255, 255, 0.92);
+    border: 1.5px solid #CBD5E1;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #334155;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* PhysicsNaveenified Branded Footer with QR Code */
+  footer.brand-footer {
+    height: 54px;
+    background: #F8FAFC;
+    border-top: 1.5px solid #E2E8F0;
+    padding: 0 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 20;
+    flex-shrink: 0;
+  }
+
+  .footer-left {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .footer-title {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+  .footer-sub {
+    font-size: 11px;
+    color: #475569;
+  }
+  .footer-sub a {
+    color: #1D4ED8;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .footer-sub a:hover { text-decoration: underline; }
+
+  .footer-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .qr-label {
+    text-align: right;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #334155;
+    line-height: 1.25;
+  }
+  .qr-box {
+    width: 40px;
+    height: 40px;
+    background: #FFFFFF;
+    border: 1px solid #CBD5E1;
+    border-radius: 6px;
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .hidden { display: none !important; }
+
+  @media (max-width: 920px) {
+    .hud-left { width: 265px; }
+    .hud-right { width: 230px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-badge">3D</div>
+    <div>
+      <h1>3D Atomic Structure &amp; Nuclear Reactions</h1>
+      <p>Interactive 3D Physics Lab • Elements Z = 1–20, Orbits, Orbitals, Chain Fission &amp; Fusion</p>
+    </div>
+  </div>
+  <div class="tab-bar">
+    <button class="tab-btn active" id="tabAtomBtn" onclick="switchMode('atom')">⚛️ 3D Atom (Z = 1–20)</button>
+    <button class="tab-btn" id="tabNuclearBtn" onclick="switchMode('nuclear')">☢️ 3D Fission &amp; Fusion</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <div id="three-container"></div>
+
+  <!-- ATOM MODE LEFT HUD -->
+  <div class="hud-left" id="atomHudLeft">
+    <div>
+      <div class="section-label">Select Element (Z = 1 to 20)</div>
+      <div class="ptable-grid" id="ptableGrid"></div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="ctrl-btn" onclick="stepElement(-1)">◀ Prev (Z−1)</button>
+        <button class="ctrl-btn" onclick="stepElement(1)">Next (Z+1) ▶</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">3D Visualization Model</div>
+      <div class="btn-row">
+        <button class="ctrl-btn active" id="btnBohr" onclick="setAtomView('bohr')">3D Bohr Orbits</button>
+        <button class="ctrl-btn" id="btnOrbital" onclick="setAtomView('orbital')">3D Quantum Orbitals</button>
+      </div>
+      <div class="btn-row" style="margin-top:6px;">
+        <button class="ctrl-btn" id="btnZoomNuc" onclick="toggleNucleusZoom()">🔍 Zoom 3D Nucleus</button>
+        <button class="ctrl-btn" onclick="resetCamera()">🎯 Reset View</button>
+      </div>
+    </div>
+
+    <div class="legend-row">
+      <span><i class="dot" style="background:#FF2A55;"></i>Proton (p⁺)</span>
+      <span><i class="dot" style="background:#10B981;"></i>Neutron (n⁰)</span>
+      <span><i class="dot" style="background:#2563EB;"></i>Electron (e⁻)</span>
+    </div>
+  </div>
+
+  <!-- ATOM MODE RIGHT HUD -->
+  <div class="hud-right" id="atomHudRight">
+    <div class="element-banner">
+      <div class="big-symbol">
+        <span id="elZ">6</span>
+        <span id="elSym">C</span>
+      </div>
+      <div>
+        <div style="font-size:15.5px;font-weight:800;color:#0F172A;" id="elName">Carbon</div>
+        <div style="font-size:11.5px;color:#475569;" id="elMass">Mass Number A = 12 • Non-metal</div>
+      </div>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-box">
+        <div class="val" style="color:#E11D48;" id="statP">6</div>
+        <div class="lbl">Protons</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" style="color:#059669;" id="statN">6</div>
+        <div class="lbl">Neutrons</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" style="color:#2563EB;" id="statE">6</div>
+        <div class="lbl">Electrons</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Shell &amp; Subshell Configuration</div>
+      <div class="config-box" id="configBox">
+        Bohr Shells: K=2, L=4<br/>
+        Electronic: 1s² 2s² 2p²
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Aufbau Orbital Filling (Hund's Rule)</div>
+      <div class="aufbau-list" id="aufbauList"></div>
+    </div>
+  </div>
+
+  <!-- NUCLEAR MODE LEFT HUD -->
+  <div class="hud-left hidden" id="nucHudLeft">
+    <div>
+      <div class="section-label">Select 3D Nuclear Reaction</div>
+      <div class="btn-row">
+        <button class="ctrl-btn warn active" id="btnFission" onclick="setNuclearType('fission')">💥 3D Fission Chain</button>
+        <button class="ctrl-btn" id="btnFusion" onclick="setNuclearType('fusion')">☀️ 3D Nuclear Fusion</button>
+      </div>
+    </div>
+
+    <div id="fissionControls">
+      <div class="section-label">2-Stage Uranium-235 Chain Reaction</div>
+      <div class="btn-row">
+        <button class="ctrl-btn fire" onclick="triggerFission()">🚀 Start Chain Fission</button>
+      </div>
+      <p style="font-size:12px;color:#334155;margin-top:8px;line-height:1.5;">
+        <strong>Column 1 (1 Atom):</strong> Thermal neutron splits the first <strong>²³⁵U</strong> nucleus into <strong>¹⁴¹Ba + ⁹²Kr + 3 neutrons</strong>.<br/>
+        <strong>Column 2 (3 Atoms):</strong> Those 3 released neutrons strike <strong>3 more ²³⁵U nuclei</strong> simultaneously, triggering an exponential cascade!
+      </p>
+    </div>
+
+    <div id="fusionControls" class="hidden">
+      <div class="section-label">Deuterium–Tritium Plasma Core</div>
+      <div class="slider-wrap">
+        <div style="display:flex;justify-content:space-between;">
+          <span>Plasma Temperature</span>
+          <strong style="color:#2563EB;" id="tempReadout">100 Million K</strong>
+        </div>
+        <input type="range" min="15" max="150" value="100" oninput="updatePlasmaTemp(this.value)" />
+      </div>
+      <div class="btn-row" style="margin-top:8px;">
+        <button class="ctrl-btn fusion" onclick="launchFusion()">⚡ Collide D + T Nuclei</button>
+      </div>
+      <p style="font-size:12px;color:#334155;margin-top:8px;line-height:1.5;">
+        Below <strong>65 Million K</strong>, electrostatic repulsion bounces D &amp; T apart. Above <strong>65 Million K</strong>, strong force fuses them into <strong>⁴He + n⁰</strong>!
+      </p>
+    </div>
+
+    <div class="btn-row">
+      <button class="ctrl-btn" onclick="resetNuclearScene()">🔄 Reset 3D Scene</button>
+      <button class="ctrl-btn" onclick="resetCamera()">🎯 Reset Camera</button>
+    </div>
+  </div>
+
+  <!-- NUCLEAR MODE RIGHT HUD -->
+  <div class="hud-right hidden" id="nucHudRight">
+    <div>
+      <div class="section-label">Nuclear Reaction Equation</div>
+      <div class="eq-card" id="nucEqCard">
+        Col 1: 1 × ²³⁵U + ¹n → ¹⁴¹Ba + ⁹²Kr + 3 ¹n<br/>
+        Col 2: 3 × ²³⁵U + 3 ¹n → 3 Fissions + 600 MeV
+      </div>
+    </div>
+
+    <div class="stat-grid" style="grid-template-columns: repeat(2, 1fr);">
+      <div class="stat-box">
+        <div class="val" style="color:#D97706;" id="nucEnergyVal">0 MeV</div>
+        <div class="lbl">Total Energy</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" style="color:#059669;" id="nucStatusVal">1 + 3 Ready</div>
+        <div class="lbl">Chain Stage</div>
+      </div>
+    </div>
+
+    <div class="legend-row">
+      <span><i class="dot" style="background:#FF2A55;"></i>Proton</span>
+      <span><i class="dot" style="background:#10B981;"></i>Neutron</span>
+      <span><i class="dot" style="background:#F59E0B;"></i>Energy Burst</span>
+    </div>
+  </div>
+
+  <div class="hint-pill">🖱️ Drag to Orbit 3D • Scroll to Zoom • Right-Drag to Pan</div>
+</div>
+
+<!-- PhysicsNaveenified Branded Footer -->
+<footer class="brand-footer">
+  <div class="footer-left">
+    <div class="footer-title">PhysicsNaveenified • Interactive 3D Physics Simulations</div>
+    <div class="footer-sub">
+      Designed by <strong>Naga Naveen</strong> (Class 11 &amp; 12 Physics) • Explore more at
+      <a href="https://physicsnaveenified.github.io/main" target="_blank" rel="noopener">physicsnaveenified.github.io/main</a>
+    </div>
+  </div>
+  <div class="footer-right">
+    <div class="qr-label">Scan for More<br/>3D Physics Labs</div>
+    <a class="qr-box" href="https://physicsnaveenified.github.io/main" target="_blank" rel="noopener" title="Visit PhysicsNaveenified">
+      <img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&data=https://physicsnaveenified.github.io/main" alt="PhysicsNaveenified QR Code" width="34" height="34" />
+    </a>
+  </div>
+</footer>
+
+<script>
+// ==================== ELEMENT DATA (Z = 1 to 20) ====================
+const ELEMENTS = [
+  { z: 1,  sym: 'H',  name: 'Hydrogen',   n: 0,  cat: 'Non-metal',       col: 1, row: 1 },
+  { z: 2,  sym: 'He', name: 'Helium',     n: 2,  cat: 'Noble Gas',       col: 8, row: 1 },
+  { z: 3,  sym: 'Li', name: 'Lithium',    n: 4,  cat: 'Alkali Metal',    col: 1, row: 2 },
+  { z: 4,  sym: 'Be', name: 'Beryllium',  n: 5,  cat: 'Alkaline Earth',  col: 2, row: 2 },
+  { z: 5,  sym: 'B',  name: 'Boron',      n: 6,  cat: 'Metalloid',       col: 3, row: 2 },
+  { z: 6,  sym: 'C',  name: 'Carbon',     n: 6,  cat: 'Non-metal',       col: 4, row: 2 },
+  { z: 7,  sym: 'N',  name: 'Nitrogen',   n: 7,  cat: 'Non-metal',       col: 5, row: 2 },
+  { z: 8,  sym: 'O',  name: 'Oxygen',     n: 8,  cat: 'Non-metal',       col: 6, row: 2 },
+  { z: 9,  sym: 'F',  name: 'Fluorine',   n: 10, cat: 'Halogen',         col: 7, row: 2 },
+  { z: 10, sym: 'Ne', name: 'Neon',       n: 10, cat: 'Noble Gas',       col: 8, row: 2 },
+  { z: 11, sym: 'Na', name: 'Sodium',     n: 12, cat: 'Alkali Metal',    col: 1, row: 3 },
+  { z: 12, sym: 'Mg', name: 'Magnesium',  n: 12, cat: 'Alkaline Earth',  col: 2, row: 3 },
+  { z: 13, sym: 'Al', name: 'Aluminium',  n: 14, cat: 'Post-Transition', col: 3, row: 3 },
+  { z: 14, sym: 'Si', name: 'Silicon',    n: 14, cat: 'Metalloid',       col: 4, row: 3 },
+  { z: 15, sym: 'P',  name: 'Phosphorus', n: 16, cat: 'Non-metal',       col: 5, row: 3 },
+  { z: 16, sym: 'S',  name: 'Sulfur',     n: 16, cat: 'Non-metal',       col: 6, row: 3 },
+  { z: 17, sym: 'Cl', name: 'Chlorine',   n: 18, cat: 'Halogen',         col: 7, row: 3 },
+  { z: 18, sym: 'Ar', name: 'Argon',      n: 22, cat: 'Noble Gas',       col: 8, row: 3 },
+  { z: 19, sym: 'K',  name: 'Potassium',  n: 20, cat: 'Alkali Metal',    col: 1, row: 4 },
+  { z: 20, sym: 'Ca', name: 'Calcium',    n: 20, cat: 'Alkaline Earth',  col: 2, row: 4 }
+];
+
+const SUBSHELLS = [
+  { name: '1s', cap: 2, boxes: 1, type: 's', n: 1 },
+  { name: '2s', cap: 2, boxes: 1, type: 's', n: 2 },
+  { name: '2p', cap: 6, boxes: 3, type: 'p', n: 2 },
+  { name: '3s', cap: 2, boxes: 1, type: 's', n: 3 },
+  { name: '3p', cap: 6, boxes: 3, type: 'p', n: 3 },
+  { name: '4s', cap: 2, boxes: 1, type: 's', n: 4 }
+];
+
+const SUPERSCRIPTS = { '0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹' };
+const toSup = num => String(num).split('').map(d => SUPERSCRIPTS[d] || d).join('');
+
+// ==================== THREE.JS BRIGHT WHITE STUDIO SETUP ====================
+const container = document.getElementById('three-container');
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xFFFFFF);
+
+const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 200);
+camera.position.set(0, 7.2, 20);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(container.clientWidth, container.clientHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+container.appendChild(renderer.domElement);
+
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 2.5;
+controls.maxDistance = 45;
+
+// Bright Three-Point Studio Lighting for Vibrant Colors on White
+const ambientLight = new THREE.AmbientLight(0xFFFFFF, 0.78);
+scene.add(ambientLight);
+
+const keyLight = new THREE.DirectionalLight(0xFFFFFF, 0.95);
+keyLight.position.set(12, 18, 16);
+scene.add(keyLight);
+
+const fillLight = new THREE.DirectionalLight(0xE0F2FE, 0.55);
+fillLight.position.set(-14, -8, 12);
+scene.add(fillLight);
+
+// Vibrant Glossy Materials
+const nucleonGeo = new THREE.SphereGeometry(0.27, 22, 22);
+const protonMat = new THREE.MeshStandardMaterial({
+  color: 0xFF2A55,
+  roughness: 0.22,
+  metalness: 0.08,
+  emissive: 0xFF1E42,
+  emissiveIntensity: 0.18
+});
+const neutronMat = new THREE.MeshStandardMaterial({
+  color: 0x10B981,
+  roughness: 0.25,
+  metalness: 0.08,
+  emissive: 0x059669,
+  emissiveIntensity: 0.15
+});
+const electronGeo = new THREE.SphereGeometry(0.19, 18, 18);
+const electronMat = new THREE.MeshStandardMaterial({
+  color: 0x2563EB,
+  emissive: 0x3B82F6,
+  emissiveIntensity: 0.45,
+  roughness: 0.15
+});
+
+// Root Groups
+const atomGroup = new THREE.Group();
+const nuclearGroup = new THREE.Group();
+nuclearGroup.visible = false;
+scene.add(atomGroup);
+scene.add(nuclearGroup);
+
+// ==================== STATE ====================
+let appMode = 'atom';       // 'atom' | 'nuclear'
+let selectedZ = 6;          // Default Carbon (Z=6)
+let atomView = 'bohr';      // 'bohr' | 'orbital'
+let zoomedNucleus = false;
+let bohrElectrons = [];
+let orbitalClouds = [];
+
+// ==================== BUILD PERIODIC MINI-GRID (1–20) ====================
+function buildPeriodicGrid() {
+  const grid = document.getElementById('ptableGrid');
+  grid.innerHTML = '';
+  for (let r = 1; r <= 4; r++) {
+    for (let c = 1; c <= 8; c++) {
+      const el = ELEMENTS.find(e => e.row === r && e.col === c);
+      if (el) {
+        const btn = document.createElement('button');
+        btn.className = 'el-cell' + (el.z === selectedZ ? ' active' : '');
+        btn.dataset.z = el.z;
+        btn.innerHTML = `<span class="z-num">${el.z}</span><span class="sym">${el.sym}</span>`;
+        btn.onclick = () => selectElement(el.z);
+        grid.appendChild(btn);
+      } else {
+        const div = document.createElement('div');
+        div.className = 'el-spacer';
+        grid.appendChild(div);
+      }
+    }
+  }
+}
+
+// ==================== FIBONACCI SPHERE PACKING FOR 3D NUCLEUS ====================
+function createNucleusCluster(protons, neutrons, scale = 1.0) {
+  const cluster = new THREE.Group();
+  const total = protons + neutrons;
+  const items = [];
+  for (let i = 0; i < protons; i++) items.push('p');
+  for (let i = 0; i < neutrons; i++) items.push('n');
+  items.sort((a, b) => Math.sin(items.indexOf(a) * 12.9898) - Math.cos(items.indexOf(b) * 78.233));
+
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const baseR = total === 1 ? 0 : 0.23 * Math.cbrt(total) * scale;
+
+  items.forEach((kind, idx) => {
+    const mesh = new THREE.Mesh(nucleonGeo, kind === 'p' ? protonMat : neutronMat);
+    mesh.scale.setScalar(scale);
+    if (total === 1) {
+      mesh.position.set(0, 0, 0);
+    } else {
+      const t = (idx + 0.5) / total;
+      const y = 1 - 2 * t;
+      const rSlice = Math.sqrt(Math.max(0, 1 - y * y));
+      const theta = goldenAngle * idx;
+      const radialJitter = 0.65 + 0.35 * ((idx % 3) / 2);
+      mesh.position.set(
+        Math.cos(theta) * rSlice * baseR * radialJitter,
+        y * baseR * radialJitter,
+        Math.sin(theta) * rSlice * baseR * radialJitter
+      );
+    }
+    cluster.add(mesh);
+  });
+  return cluster;
+}
+
+// ==================== 3D ORBITAL LOBE HELPER ====================
+function createDumbbellOrbital(axis, length, colorHex, opacity = 0.36) {
+  const grp = new THREE.Group();
+  const lobeGeo = new THREE.SphereGeometry(1, 24, 24);
+  lobeGeo.scale(0.42, 1.0, 0.42);
+  const mat = new THREE.MeshPhongMaterial({
+    color: colorHex,
+    emissive: colorHex,
+    emissiveIntensity: 0.18,
+    transparent: true,
+    opacity: opacity,
+    depthWrite: false,
+    shininess: 90
+  });
+
+  const lobe1 = new THREE.Mesh(lobeGeo, mat);
+  lobe1.position.y = length * 0.52;
+  lobe1.scale.setScalar(length * 0.52);
+
+  const lobe2 = new THREE.Mesh(lobeGeo, mat);
+  lobe2.position.y = -length * 0.52;
+  lobe2.scale.setScalar(length * 0.52);
+
+  grp.add(lobe1, lobe2);
+  if (axis === 'x') grp.rotation.z = -Math.PI / 2;
+  if (axis === 'z') grp.rotation.x = Math.PI / 2;
+  return grp;
+}
+
+// ==================== BUILD 3D ATOM MODEL ====================
+function build3DAtom() {
+  while (atomGroup.children.length) atomGroup.remove(atomGroup.children[0]);
+  bohrElectrons = [];
+  orbitalClouds = [];
+
+  const el = ELEMENTS[selectedZ - 1];
+  const nucleus = createNucleusCluster(el.z, el.n, 1.0);
+  atomGroup.add(nucleus);
+
+  const shells = [0, 0, 0, 0];
+  let rem = el.z;
+  const caps = [2, 8, 8, 2];
+  for (let i = 0; i < 4; i++) {
+    const take = Math.min(rem, caps[i]);
+    shells[i] = take;
+    rem -= take;
+  }
+
+  let eLeft = el.z;
+  const subCounts = SUBSHELLS.map(s => {
+    const c = Math.min(eLeft, s.cap);
+    eLeft -= c;
+    return { ...s, count: c };
+  });
+
+  if (atomView === 'bohr') {
+    const shellRadii = [2.3, 3.8, 5.3, 6.8];
+    const shellColors = [0x0284C7, 0x7C3AED, 0x059669, 0xEA580C];
+
+    shells.forEach((count, sIdx) => {
+      if (count === 0) return;
+      const rad = shellRadii[sIdx];
+      const shellPivot = new THREE.Group();
+      shellPivot.rotation.x = (sIdx % 2 === 0 ? 0.28 : -0.28);
+      shellPivot.rotation.z = (sIdx - 1.5) * 0.14;
+
+      const torusGeo = new THREE.TorusGeometry(rad, 0.032, 14, 96);
+      const torusMat = new THREE.MeshBasicMaterial({
+        color: shellColors[sIdx],
+        transparent: true,
+        opacity: 0.65
+      });
+      const ring = new THREE.Mesh(torusGeo, torusMat);
+      ring.rotation.x = Math.PI / 2;
+      shellPivot.add(ring);
+
+      for (let i = 0; i < count; i++) {
+        const eMesh = new THREE.Mesh(electronGeo, electronMat);
+        const halo = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0x60A5FA, transparent: true, opacity: 0.35, depthWrite: false })
+        );
+        eMesh.add(halo);
+        shellPivot.add(eMesh);
+
+        bohrElectrons.push({
+          mesh: eMesh,
+          radius: rad,
+          angle: (i / count) * Math.PI * 2,
+          speed: (1.55 - sIdx * 0.24)
+        });
+      }
+      atomGroup.add(shellPivot);
+    });
+  } else {
+    // 3D Quantum Orbitals Mode
+    const sRadii = { '1s': 1.7, '2s': 2.9, '3s': 4.1, '4s': 5.3 };
+    const sColors = { '1s': 0x06B6D4, '2s': 0x3B82F6, '3s': 0x8B5CF6, '4s': 0xEC4899 };
+    const pLengths = { '2p': 3.4, '3p': 4.7 };
+    const pColors = [0xF43F5E, 0x10B981, 0xF59E0B];
+
+    const axesHelper = new THREE.AxesHelper(6.2);
+    axesHelper.material.transparent = true;
+    axesHelper.material.opacity = 0.45;
+    atomGroup.add(axesHelper);
+
+    subCounts.forEach(sub => {
+      if (sub.count === 0) return;
+      if (sub.type === 's') {
+        const r = sRadii[sub.name];
+        const sMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(r, 32, 32),
+          new THREE.MeshPhongMaterial({
+            color: sColors[sub.name],
+            emissive: sColors[sub.name],
+            emissiveIntensity: 0.15,
+            transparent: true,
+            opacity: 0.22,
+            depthWrite: false
+          })
+        );
+        atomGroup.add(sMesh);
+        orbitalClouds.push(sMesh);
+
+        for (let i = 0; i < sub.count; i++) {
+          const eMesh = new THREE.Mesh(electronGeo, electronMat);
+          atomGroup.add(eMesh);
+          bohrElectrons.push({
+            mesh: eMesh,
+            radius: r * 0.72,
+            angle: i * Math.PI,
+            speed: 1.4,
+            tilt: i * 1.1
+          });
+        }
+      } else if (sub.type === 'p') {
+        const len = pLengths[sub.name];
+        const axes = ['x', 'y', 'z'];
+        const occAxes = Math.min(3, sub.count);
+        for (let a = 0; a < occAxes; a++) {
+          const lobe = createDumbbellOrbital(axes[a], len, pColors[a], 0.36);
+          atomGroup.add(lobe);
+          orbitalClouds.push(lobe);
+        }
+        for (let i = 0; i < sub.count; i++) {
+          const axisIdx = i % 3;
+          const eMesh = new THREE.Mesh(electronGeo, electronMat);
+          atomGroup.add(eMesh);
+          bohrElectrons.push({
+            mesh: eMesh,
+            pAxis: axes[axisIdx],
+            pLen: len * 0.75,
+            angle: (i >= 3 ? Math.PI : 0) + axisIdx * 0.9,
+            speed: 1.8
+          });
+        }
+      }
+    });
+  }
+
+  updateAtomUI(el, shells, subCounts);
+}
+
+function updateAtomUI(el, shells, subCounts) {
+  document.querySelectorAll('.el-cell').forEach(c => {
+    c.classList.toggle('active', Number(c.dataset.z) === el.z);
+  });
+
+  document.getElementById('elZ').textContent = el.z;
+  document.getElementById('elSym').textContent = el.sym;
+  document.getElementById('elName').textContent = el.name;
+  document.getElementById('elMass').textContent = `Mass Number A = ${el.z + el.n} • ${el.cat}`;
+  document.getElementById('statP').textContent = el.z;
+  document.getElementById('statN').textContent = el.n;
+  document.getElementById('statE').textContent = el.z;
+
+  const shellNames = ['K', 'L', 'M', 'N'];
+  const shellStr = shells
+    .map((c, idx) => c > 0 ? `${shellNames[idx]}=${c}` : null)
+    .filter(Boolean).join(', ');
+  const subStr = subCounts
+    .filter(s => s.count > 0)
+    .map(s => `${s.name}${toSup(s.count)}`)
+    .join(' ');
+
+  document.getElementById('configBox').innerHTML =
+    `Bohr Shells: ${shellStr}<br/>Electronic: ${subStr}`;
+
+  const aufbauEl = document.getElementById('aufbauList');
+  aufbauEl.innerHTML = '';
+  subCounts.forEach(s => {
+    const row = document.createElement('div');
+    row.className = 'subshell-row';
+    let boxesHtml = '';
+    for (let b = 0; b < s.boxes; b++) {
+      const up = s.count > b;
+      const down = s.count > (b + s.boxes);
+      const arrows = (up ? '↑' : '') + (down ? '↓' : '');
+      boxesHtml += `<div class="orb-box ${up ? 'filled' : ''}">${arrows}</div>`;
+    }
+    row.innerHTML = `<span class="subshell-name">${s.name}</span><div class="orb-boxes">${boxesHtml}</div>`;
+    aufbauEl.appendChild(row);
+  });
+}
+
+function selectElement(z) {
+  selectedZ = Math.max(1, Math.min(20, z));
+  build3DAtom();
+}
+
+function stepElement(delta) {
+  selectElement(selectedZ + delta);
+}
+
+function setAtomView(view) {
+  atomView = view;
+  document.getElementById('btnBohr').classList.toggle('active', view === 'bohr');
+  document.getElementById('btnOrbital').classList.toggle('active', view === 'orbital');
+  build3DAtom();
+}
+
+function toggleNucleusZoom() {
+  zoomedNucleus = !zoomedNucleus;
+  document.getElementById('btnZoomNuc').classList.toggle('active', zoomedNucleus);
+  if (zoomedNucleus) {
+    camera.position.set(0, 2.2, 5.4);
+  } else {
+    camera.position.set(0, 7.2, 20);
+  }
+  controls.target.set(0, 0, 0);
+}
+
+// ==================== 3D NUCLEAR FISSION CHAIN (1 IN COL 1, 3 IN COL 2) & FUSION ====================
+let nuclearType = 'fission'; // 'fission' | 'fusion'
+let plasmaTemp = 100;
+let nucState = {
+  phase: 'idle',
+  timer: 0,
+  col1Atom: null,
+  inNeutron: null,
+  col1Daughters: [],
+  stage1Neutrons: [],
+  col2Atoms: [],
+  col2Daughters: [],
+  stage2Neutrons: [],
+  flashes: [],
+  deuterium: null,
+  tritium: null,
+  he4: null
+};
+
+function createColoredFragment(protons, neutrons, pColor, nColor, scale = 0.85) {
+  const cluster = new THREE.Group();
+  const pMat = new THREE.MeshStandardMaterial({ color: pColor, roughness: 0.25, emissive: pColor, emissiveIntensity: 0.15 });
+  const nMat = new THREE.MeshStandardMaterial({ color: nColor, roughness: 0.28, emissive: nColor, emissiveIntensity: 0.12 });
+  const total = protons + neutrons;
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  const baseR = 0.22 * Math.cbrt(total) * scale;
+
+  for (let idx = 0; idx < total; idx++) {
+    const isP = idx % 2 === 0;
+    const mesh = new THREE.Mesh(nucleonGeo, isP ? pMat : nMat);
+    mesh.scale.setScalar(scale);
+    const t = (idx + 0.5) / total;
+    const y = 1 - 2 * t;
+    const rSlice = Math.sqrt(Math.max(0, 1 - y * y));
+    const theta = goldenAngle * idx;
+    const jit = 0.68 + 0.32 * ((idx % 3) / 2);
+    mesh.position.set(
+      Math.cos(theta) * rSlice * baseR * jit,
+      y * baseR * jit,
+      Math.sin(theta) * rSlice * baseR * jit
+    );
+    cluster.add(mesh);
+  }
+  return cluster;
+}
+
+function clearNuclearScene() {
+  while (nuclearGroup.children.length) nuclearGroup.remove(nuclearGroup.children[0]);
+  nucState = {
+    phase: 'idle',
+    timer: 0,
+    col1Atom: null,
+    inNeutron: null,
+    col1Daughters: [],
+    stage1Neutrons: [],
+    col2Atoms: [],
+    col2Daughters: [],
+    stage2Neutrons: [],
+    flashes: [],
+    deuterium: null,
+    tritium: null,
+    he4: null
+  };
+}
+
+function setupFissionScene() {
+  clearNuclearScene();
+
+  // COLUMN 1 (Left, x = -4.2, y = 0): Single U-235 Nucleus
+  const u1 = createNucleusCluster(26, 38, 0.92);
+  u1.position.set(-4.2, 0, 0);
+  nuclearGroup.add(u1);
+  nucState.col1Atom = u1;
+
+  // Incoming Thermal Neutron on far left (x = -10.5)
+  const nIn = new THREE.Mesh(nucleonGeo, neutronMat);
+  nIn.scale.setScalar(1.15);
+  nIn.position.set(-10.5, 0, 0);
+  nuclearGroup.add(nIn);
+  nucState.inNeutron = nIn;
+
+  // COLUMN 2 (Right, x = +3.6, y = +4.4, 0, -4.4): Three U-235 Nuclei
+  const col2Y = [4.4, 0, -4.4];
+  col2Y.forEach(yPos => {
+    const u2 = createNucleusCluster(26, 38, 0.92);
+    u2.position.set(3.6, yPos, 0);
+    nuclearGroup.add(u2);
+    nucState.col2Atoms.push({
+      mesh: u2,
+      y: yPos,
+      state: 'intact',
+      timer: 0
+    });
+  });
+
+  document.getElementById('nucEqCard').innerHTML =
+    `Col 1: 1 × ²³⁵U + ¹n → ¹⁴¹Ba + ⁹²Kr + 3 ¹n<br/>` +
+    `Col 2: 3 × ²³⁵U + 3 ¹n → 3 Fissions + 600 MeV`;
+  document.getElementById('nucEnergyVal').textContent = '0 MeV';
+  document.getElementById('nucStatusVal').textContent = '1 + 3 Ready';
+}
+
+function triggerFission() {
+  if (nucState.phase !== 'idle') setupFissionScene();
+  nucState.phase = 'col1_incoming';
+  nucState.timer = 0;
+  document.getElementById('nucStatusVal').textContent = 'Neutron → Col 1';
+}
+
+function spawnEnergyFlash(pos, maxScale = 3.8) {
+  const flash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.55, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xF59E0B, transparent: true, opacity: 0.92, depthWrite: false })
+  );
+  flash.position.copy(pos);
+  flash.userData = { maxScale, life: 1.0 };
+  nuclearGroup.add(flash);
+  nucState.flashes.push(flash);
+}
+
+function splitNucleusIntoFragments(pos, scale = 0.85) {
+  const ba = createColoredFragment(18, 26, 0x2563EB, 0x60A5FA, scale);
+  ba.position.set(pos.x, pos.y + 0.35, pos.z);
+  ba.userData = { vel: new THREE.Vector3(-1.2, 2.2, 0.3) };
+
+  const kr = createColoredFragment(12, 18, 0xF97316, 0xFBBF24, scale * 0.92);
+  kr.position.set(pos.x, pos.y - 0.35, pos.z);
+  kr.userData = { vel: new THREE.Vector3(-1.2, -2.2, -0.3) };
+
+  nuclearGroup.add(ba, kr);
+  return [ba, kr];
+}
+
+function setupFusionScene() {
+  clearNuclearScene();
+  nucState.deuterium = createNucleusCluster(1, 1, 1.45);
+  nucState.deuterium.position.set(-6.5, 0, 0);
+  nuclearGroup.add(nucState.deuterium);
+
+  nucState.tritium = createNucleusCluster(1, 2, 1.45);
+  nucState.tritium.position.set(6.5, 0, 0);
+  nuclearGroup.add(nucState.tritium);
+
+  document.getElementById('nucEqCard').innerHTML =
+    `²₁H (Deuterium) + ³₁H (Tritium)<br/>→ ⁴₂He + ¹₀n + 17.6 MeV`;
+  document.getElementById('nucEnergyVal').textContent = '0 MeV';
+  document.getElementById('nucStatusVal').textContent = 'Plasma Ready';
+}
+
+function updatePlasmaTemp(val) {
+  plasmaTemp = Number(val);
+  document.getElementById('tempReadout').textContent = `${plasmaTemp} Million K`;
+}
+
+function launchFusion() {
+  if (nucState.phase !== 'idle') setupFusionScene();
+  nucState.phase = 'col1_incoming';
+  nucState.timer = 0;
+  document.getElementById('nucStatusVal').textContent = 'Colliding D + T';
+}
+
+function setNuclearType(type) {
+  nuclearType = type;
+  document.getElementById('btnFission').classList.toggle('active', type === 'fission');
+  document.getElementById('btnFusion').classList.toggle('active', type === 'fusion');
+  document.getElementById('fissionControls').classList.toggle('hidden', type !== 'fission');
+  document.getElementById('fusionControls').classList.toggle('hidden', type !== 'fusion');
+  resetNuclearScene();
+}
+
+function resetNuclearScene() {
+  if (nuclearType === 'fission') setupFissionScene();
+  else setupFusionScene();
+}
+
+function updateNuclearAnimation(dt) {
+  if (nuclearType === 'fission') {
+    if (nucState.col1Atom) nucState.col1Atom.rotation.y += dt * 0.45;
+    nucState.col2Atoms.forEach(a => {
+      if (a.mesh) a.mesh.rotation.y += dt * 0.45;
+    });
+
+    if (nucState.phase === 'col1_incoming') {
+      nucState.inNeutron.position.x += dt * 9.0;
+      if (nucState.inNeutron.position.x >= -4.8) {
+        nuclearGroup.remove(nucState.inNeutron);
+        nucState.phase = 'col1_excited';
+        nucState.timer = 0;
+        document.getElementById('nucStatusVal').textContent = 'Col 1 [²³⁶U]* Unstable';
+      }
+    } else if (nucState.phase === 'col1_excited') {
+      nucState.timer += dt;
+      const stretch = 1 + Math.sin(nucState.timer * 28) * 0.3 + nucState.timer * 0.55;
+      const squash = 1 / Math.sqrt(stretch);
+      nucState.col1Atom.scale.set(stretch, squash, squash);
+
+      if (nucState.timer >= 0.75) {
+        const origin = nucState.col1Atom.position.clone();
+        nuclearGroup.remove(nucState.col1Atom);
+        nucState.col1Atom = null;
+
+        nucState.col1Daughters = splitNucleusIntoFragments(origin, 0.85);
+        spawnEnergyFlash(origin, 4.2);
+
+        nucState.stage1Neutrons = nucState.col2Atoms.map(targetObj => {
+          const n = new THREE.Mesh(nucleonGeo, neutronMat);
+          n.scale.setScalar(1.1);
+          n.position.copy(origin);
+          const targetPos = new THREE.Vector3(3.6, targetObj.y, 0);
+          const dir = targetPos.sub(origin).normalize();
+          n.userData = { vel: dir.multiplyScalar(10.5), target: targetObj, hit: false };
+          nuclearGroup.add(n);
+          return n;
+        });
+
+        nucState.phase = 'travel_to_col2';
+        document.getElementById('nucEnergyVal').textContent = '200 MeV';
+        document.getElementById('nucStatusVal').textContent = '3 Neutrons → Col 2';
+      }
+    } else if (nucState.phase === 'travel_to_col2' || nucState.phase === 'col2_cascade') {
+      nucState.col1Daughters.forEach(d => {
+        d.position.addScaledVector(d.userData.vel, dt);
+        d.rotation.y += dt;
+      });
+
+      nucState.stage1Neutrons.forEach(n => {
+        if (n.userData.hit) return;
+        n.position.addScaledVector(n.userData.vel, dt);
+        if (n.position.x >= 3.1) {
+          n.userData.hit = true;
+          nuclearGroup.remove(n);
+          n.userData.target.state = 'excited';
+          n.userData.target.timer = 0;
+          nucState.phase = 'col2_cascade';
+          document.getElementById('nucStatusVal').textContent = 'Col 2 [²³⁶U]* Unstable';
+        }
+      });
+
+      nucState.col2Atoms.forEach(item => {
+        if (item.state === 'excited') {
+          item.timer += dt;
+          const stretch = 1 + Math.sin(item.timer * 28) * 0.3 + item.timer * 0.55;
+          const squash = 1 / Math.sqrt(stretch);
+          item.mesh.scale.set(stretch, squash, squash);
+
+          if (item.timer >= 0.7) {
+            const pos = item.mesh.position.clone();
+            nuclearGroup.remove(item.mesh);
+            item.mesh = null;
+            item.state = 'split';
+
+            const frags = splitNucleusIntoFragments(pos, 0.78);
+            nucState.col2Daughters.push(...frags);
+            spawnEnergyFlash(pos, 3.8);
+
+            [-0.45, 0, 0.45].forEach(ang => {
+              const sn = new THREE.Mesh(nucleonGeo, neutronMat);
+              sn.position.copy(pos);
+              sn.userData = { vel: new THREE.Vector3(Math.cos(ang), Math.sin(ang), (Math.random()-0.5)*0.4).multiplyScalar(11.0) };
+              nuclearGroup.add(sn);
+              nucState.stage2Neutrons.push(sn);
+            });
+
+            document.getElementById('nucEnergyVal').textContent = '800 MeV';
+            document.getElementById('nucStatusVal').textContent = '4 Fissions Complete!';
+          }
+        }
+      });
+
+      nucState.col2Daughters.forEach(d => {
+        d.position.addScaledVector(d.userData.vel, dt);
+        d.rotation.y -= dt;
+      });
+      nucState.stage2Neutrons.forEach(sn => {
+        sn.position.addScaledVector(sn.userData.vel, dt);
+      });
+    }
+  } else {
+    if (nucState.deuterium) nucState.deuterium.rotation.y += dt * 1.4;
+    if (nucState.tritium) nucState.tritium.rotation.y -= dt * 1.4;
+
+    if (nucState.phase === 'col1_incoming') {
+      const speed = 4.5 + (plasmaTemp / 150) * 8.5;
+      nucState.deuterium.position.x += dt * speed;
+      nucState.tritium.position.x -= dt * speed;
+
+      const dist = nucState.tritium.position.x - nucState.deuterium.position.x;
+      if (plasmaTemp < 65 && dist <= 2.3) {
+        nucState.phase = 'bounce';
+        document.getElementById('nucStatusVal').textContent = 'Coulomb Repelled!';
+      } else if (plasmaTemp >= 65 && dist <= 0.9) {
+        nuclearGroup.remove(nucState.deuterium, nucState.tritium);
+        nucState.deuterium = null;
+        nucState.tritium = null;
+
+        nucState.he4 = createNucleusCluster(2, 2, 1.45);
+        nuclearGroup.add(nucState.he4);
+
+        const n = new THREE.Mesh(nucleonGeo, neutronMat);
+        n.scale.setScalar(1.3);
+        n.userData.vel = new THREE.Vector3(11.0, 4.2, 2.5);
+        nuclearGroup.add(n);
+        nucState.stage2Neutrons = [n];
+
+        spawnEnergyFlash(new THREE.Vector3(0, 0, 0), 5.6);
+        nucState.phase = 'split';
+        document.getElementById('nucEnergyVal').textContent = '17.6 MeV';
+        document.getElementById('nucStatusVal').textContent = 'Fusion Success!';
+      }
+    } else if (nucState.phase === 'bounce') {
+      nucState.deuterium.position.x -= dt * 5.0;
+      nucState.tritium.position.x += dt * 5.0;
+      if (nucState.tritium.position.x >= 6.5) nucState.phase = 'idle';
+    } else if (nucState.phase === 'split') {
+      if (nucState.he4) {
+        nucState.he4.position.x -= dt * 2.4;
+        nucState.he4.position.y -= dt * 0.9;
+        nucState.he4.rotation.y += dt * 2.0;
+      }
+      nucState.stage2Neutrons.forEach(n => {
+        n.position.addScaledVector(n.userData.vel, dt);
+      });
+    }
+  }
+
+  for (let i = nucState.flashes.length - 1; i >= 0; i--) {
+    const f = nucState.flashes[i];
+    f.userData.life -= dt * 1.5;
+    const prog = 1 - Math.max(0, f.userData.life);
+    f.scale.setScalar(1 + prog * f.userData.maxScale);
+    f.material.opacity = Math.max(0, f.userData.life);
+    if (f.userData.life <= 0) {
+      nuclearGroup.remove(f);
+      nucState.flashes.splice(i, 1);
+    }
+  }
+}
+
+// ==================== MODE SWITCHING & CAMERA ====================
+function switchMode(mode) {
+  appMode = mode;
+  document.getElementById('tabAtomBtn').classList.toggle('active', mode === 'atom');
+  document.getElementById('tabNuclearBtn').classList.toggle('active', mode === 'nuclear');
+
+  document.getElementById('atomHudLeft').classList.toggle('hidden', mode !== 'atom');
+  document.getElementById('atomHudRight').classList.toggle('hidden', mode !== 'atom');
+  document.getElementById('nucHudLeft').classList.toggle('hidden', mode !== 'nuclear');
+  document.getElementById('nucHudRight').classList.toggle('hidden', mode !== 'nuclear');
+
+  atomGroup.visible = (mode === 'atom');
+  nuclearGroup.visible = (mode === 'nuclear');
+
+  if (mode === 'nuclear') {
+    resetNuclearScene();
+    camera.position.set(0, 2.5, 22);
+    controls.target.set(0, 0, 0);
+  } else {
+    zoomedNucleus = false;
+    document.getElementById('btnZoomNuc').classList.remove('active');
+    camera.position.set(0, 7.2, 20);
+    controls.target.set(0, 0, 0);
+  }
+}
+
+function resetCamera() {
+  zoomedNucleus = false;
+  document.getElementById('btnZoomNuc').classList.remove('active');
+  camera.position.set(0, appMode === 'atom' ? 7.2 : 2.5, appMode === 'atom' ? 20 : 22);
+  controls.target.set(0, 0, 0);
+}
+
+// ==================== MAIN 3D ANIMATION LOOP ====================
+const clock = new THREE.Clock();
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.getElapsedTime();
+
+  if (appMode === 'atom') {
+    if (atomGroup.children[0]) {
+      atomGroup.children[0].rotation.y += dt * 0.45;
+      atomGroup.children[0].rotation.x += dt * 0.22;
+    }
+
+    bohrElectrons.forEach(item => {
+      item.angle += dt * item.speed;
+      if (atomView === 'bohr') {
+        item.mesh.position.set(
+          Math.cos(item.angle) * item.radius,
+          0,
+          Math.sin(item.angle) * item.radius
+        );
+      } else if (item.pAxis) {
+        const offset = Math.sin(item.angle) * item.pLen;
+        item.mesh.position.set(
+          item.pAxis === 'x' ? offset : Math.cos(item.angle * 2) * 0.22,
+          item.pAxis === 'y' ? offset : Math.sin(item.angle * 2) * 0.22,
+          item.pAxis === 'z' ? offset : Math.cos(item.angle * 2) * 0.22
+        );
+      } else {
+        item.mesh.position.set(
+          Math.cos(item.angle) * item.radius,
+          Math.sin(item.angle + item.tilt) * item.radius * 0.65,
+          Math.sin(item.angle) * item.radius
+        );
+      }
+    });
+
+    orbitalClouds.forEach((cloud, idx) => {
+      const pulse = 1 + Math.sin(elapsed * 2.4 + idx) * 0.025;
+      cloud.scale.setScalar(pulse);
+    });
+  } else {
+    updateNuclearAnimation(dt);
+  }
+
+  controls.update();
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = container.clientWidth / container.clientHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(container.clientWidth, container.clientHeight);
+});
+
+buildPeriodicGrid();
+build3DAtom();
+animate();
+</script>
+</body>
+</html>
