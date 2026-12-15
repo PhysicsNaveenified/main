@@ -59,6 +59,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:500;display:flex;align-items:cen
 
 /* PROFILE PAGE */
 .profile-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:85vh;padding:2rem;}
+.form-input.invalid,.form-select.invalid{border-color:#ff6b6b !important;box-shadow:0 0 0 1px #ff6b6b;}
 .profile-card{width:100%;max-width:480px;background:rgba(255,216,77,0.04);border:1px solid rgba(255,216,77,0.15);border-radius:4px;padding:2.5rem;}
 .form-eyebrow{font-family:'Space Mono',monospace;font-size:0.6rem;letter-spacing:3px;text-transform:uppercase;color:var(--gold);margin-bottom:0.5rem;}
 .form-title{font-family:'Cormorant Garamond',serif;font-size:2.2rem;font-weight:700;color:var(--white);margin-bottom:2rem;}
@@ -498,7 +499,7 @@ body{padding-top:calc(var(--nav-h,64px) + 36px);}
     <div class="profile-card">
       <p class="form-eyebrow">Welcome!</p>
       <h2 class="form-title">Complete Your Profile</h2>
-      <p style="font-size:0.8rem;color:var(--muted);margin:-0.4rem 0 1.2rem;">All fields marked * are required.</p>
+      <p id="p-note" style="font-size:0.8rem;color:var(--muted);margin:-0.4rem 0 1.2rem;">All fields marked * are required.</p>
       <div class="form-group">
         <label class="form-label">Full Name *</label>
         <input id="p-name" class="form-input" type="text" placeholder="Enter your full name"/>
@@ -795,7 +796,7 @@ body{padding-top:calc(var(--nav-h,64px) + 36px);}
 <div id="master-view-live" style="display:none;">
   <div class="upload-section">
     <h3 class="upload-title">Create Live Exam</h3>
-    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem;">Questions .docx may contain pictures, diagrams, Word equations (Insert → Equation), Greek letters, symbols, subscripts and superscripts. Answer key format: <code>1. B - Topic name</code> (the topic after “-” powers the topic-wise report card).</p>
+    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem;">Questions .docx may contain pictures, diagrams, Word equations (Insert → Equation), Greek letters, symbols, subscripts and superscripts. Answer key format: <code>1. B - Topic name</code> (the topic after “-” powers the topic-wise report card).<br><b>Fill in the blanks:</b> put the questions after the multiple-choice ones, write each blank as <code>______</code> (one blank per question), and type the list of answers on a line just before the first blank question, separated by commas (e.g. <code>Choose from: isothermal, adiabatic, isobaric</code>). In the answer key continue the numbering and write the word: <code>21. adiabatic - Topic name</code> (its letter in the list also works).</p>
     <input id="lv-title" class="form-input" placeholder="Exam title (e.g. Unit Test 1 — Thermodynamics)"/>
     <div style="display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.6rem;align-items:flex-end;">
       <select id="lv-class" data-hint="Class for this exam" onchange="liveClassChanged()" class="form-input" style="flex:1;min-width:120px;"><option>11</option><option>12</option></select>
@@ -1679,12 +1680,19 @@ async function onLogin(user) {
   const { data: profile } = await sb.from('profiles').select('*').eq('id', user.id).single();
   if (profile) {
     currentProfile = profile;
-    // One-time gate: students who registered before the Register Number
-    // field existed are asked for it once, then never again.
-    if (!profile.register_number || !profile.register_number.trim()) {
-      document.getElementById('rn-status').textContent = '';
-      document.getElementById('rn-register').value = '';
-      showPage('register-required');
+    // Every profile field is mandatory: anyone whose profile is incomplete
+    // (new signup, or an older account missing phone / college / register no.)
+    // must complete the whole form once before continuing.
+    const missing = ['name','class','group_name','register_number','phone','college'].filter(k => !profile[k] || !String(profile[k]).trim());
+    if (missing.length) {
+      document.getElementById('p-name').value = profile.name || user.user_metadata?.full_name || '';
+      document.getElementById('p-class').value = profile.class || '';
+      document.getElementById('p-group').value = profile.group_name || '';
+      document.getElementById('p-register').value = profile.register_number || profile.roll_no || '';
+      document.getElementById('p-phone').value = profile.phone || '';
+      document.getElementById('p-college').value = profile.college || '';
+      document.getElementById('p-note').textContent = 'Some details are missing from your profile. Please fill every field to continue.';
+      showPage('profile');
       return;
     }
     await afterProfileReady();
@@ -1759,6 +1767,8 @@ async function restoreLastSession() {
     showPage('home');
   }
 }
+document.addEventListener('input', e => e.target.classList && e.target.classList.remove('invalid'));
+document.addEventListener('change', e => e.target.classList && e.target.classList.remove('invalid'));
 async function saveProfile() {
   const name = document.getElementById('p-name').value.trim();
   const cls = document.getElementById('p-class').value;
@@ -1766,7 +1776,15 @@ async function saveProfile() {
   const registerNo = document.getElementById('p-register').value.trim().toUpperCase();
   const phone = document.getElementById('p-phone').value.trim();
   const college = document.getElementById('p-college').value.trim();
- if (!name || !cls || !grp || !registerNo || !phone || !college) { alert('Please fill Name, Class, Group, Roll Number / Register Number, Phone Number and College/School Name — these are required!'); return; }
+  const PF = [['p-name','Full Name'],['p-class','Class'],['p-group','Group'],['p-register','Roll / Register Number'],['p-phone','Phone Number'],['p-college','College / School Name']];
+  PF.forEach(([id]) => document.getElementById(id).classList.remove('invalid'));
+  const empty = PF.filter(([id]) => !document.getElementById(id).value.trim());
+  if (empty.length) {
+    empty.forEach(([id]) => document.getElementById(id).classList.add('invalid'));
+    document.getElementById(empty[0][0]).focus();
+    alert('Please fill: ' + empty.map(e => e[1]).join(', ') + '. Every field is required.');
+    return;
+  }
   if (!/^[A-Z0-9]{4,20}$/.test(registerNo)) { alert('Roll Number / Register Number should be 4–20 characters, letters and numbers only (no spaces or symbols). Please check and re-enter it.'); return; }
   if (!/^\d{10}$/.test(phone)) { alert('Phone number must be exactly 10 digits (do not include +91).'); return; }
 
@@ -3434,25 +3452,103 @@ async function liveDocxParas(file,warn){
   for(const p of paras){const h=(await inl(p)).trim();if(/<img|<math/.test(h)||h.replace(/<[^>]+>/g,'').trim())out.push(h)}
   return out;
 }
+/* ===== Fill-in-the-blanks (word list) support ===== */
+const LV_BLANK=/_{2,}|\.{4,}|\u2026{2,}|\[\s*\]/,
+  LV_MCQ_SEQ=/\(?A\)?[.)]\s[\s\S]*?\(?B\)?[.)]\s/i,LV_OPT_START=/^\s*\(?[A-D]\)?[.)]\s/i,LV_A_START=/^\s*\(?A\)?[.)]\s/i,
+  LV_HEAD=/fill in|choose|select|word ?bank|word list|from the (?:list|box|following|given)|options|answers|given below|^\s*(?:words?|list|bank)\s*[:：]/i;
+const lvPlain=h=>String(h||'').replace(/<math[\s\S]*?<\/math>/g,' ').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
+const lvNorm=h=>lvPlain(h).replace(/\s+/g,' ').trim().replace(/[.;,]+$/,'').toLowerCase();
+const lvLetter=i=>String.fromCharCode(65+i);
+// a paragraph is a fill-in-the-blank question if it has a blank and is NOT an ordinary MCQ stem (MCQ stems may also contain a blank)
+function lvIsFib(arr,i){const t=lvPlain(arr[i]);return LV_BLANK.test(t)&&!LV_MCQ_SEQ.test(t)&&!(arr[i+1]&&LV_A_START.test(lvPlain(arr[i+1])))}
+function lvSections(paras){
+  const fi=paras.findIndex((p,i)=>lvIsFib(paras,i));if(fi<0)return null;
+  let s=fi;   // walk back over the word-list line(s) that sit just before the first blank
+  while(s>0){const t=lvPlain(paras[s-1]);
+    if(LV_OPT_START.test(t)||LV_MCQ_SEQ.test(t)||t.length>300||/\?\s*$/.test(t))break;
+    s--;if(LV_HEAD.test(t))break}
+  const fib=paras.slice(fi);
+  return {mcq:paras.slice(0,s),bankParas:paras.slice(s,fi),fib:fib.filter((p,i)=>lvIsFib(fib,i)),skipped:fib.length-fib.filter((p,i)=>lvIsFib(fib,i)).length};
+}
+function lvSplit(h,seps){   // split on separators but never inside <tags> or <math>
+  const out=[];let cur='',tag=false,m=0;
+  for(let i=0;i<h.length;i++){const c=h[i];
+    if(c==='<'){if(h.startsWith('<math',i))m++;tag=true}
+    if(!tag&&!m&&seps.includes(c)){out.push(cur);cur='';continue}
+    cur+=c;
+    if(c==='>'){tag=false;if(h.slice(Math.max(0,i-6),i+1)==='</math>')m=Math.max(0,m-1)}}
+  out.push(cur);return out;
+}
+function lvBankItems(bp){
+  const rows=[];
+  bp.forEach(h=>{let t=h;const pl=lvPlain(t);
+    if(LV_HEAD.test(pl)){const i=t.search(/[:：]/);t=i>=0?t.slice(i+1):''}   // header line: keep only what follows the colon
+    if(lvPlain(t).trim()||/<img|<math/.test(t))rows.push(t.trim())});
+  const pls=rows.map(lvPlain);
+  const seps=pls.some(x=>x.includes(';'))?[';','\n','\t']:(rows.length===1||pls.every(x=>x.includes(',')))?[',','\n','\t']:['\n','\t'];
+  const clean=x=>x.replace(/^\s*(?:[•\u2022*\-–]|\(?\d{1,2}[.)]|\(?[a-zA-Z]\)|\(?[ivx]{1,4}\))\s+/,'').trim().replace(/[.;]+$/,'').trim();
+  const items=[],seen=new Set();
+  rows.forEach(r=>{const m=r.match(/^\s*[(\[{]([\s\S]*)[)\]}]\s*$/);
+    lvSplit(m?m[1]:r,seps).map(clean).filter(x=>lvPlain(x).trim()||/<img|<math/.test(x)).forEach(x=>{const k=lvNorm(x)||x;if(!seen.has(k)){seen.add(k);items.push(x)}})});
+  return items;
+}
+function lvKeyMap(text){   // "21. adiabatic - Topic" (one entry per line)
+  const out={};
+  String(text||'').split(/\r?\n/).forEach(line=>{
+    const m=line.match(/^\s*(\d+)\s*[.):]\s*(.+?)\s*$/);if(!m)return;
+    let ans=m[2],concept='';const d=ans.match(/^(.*?)\s+[-–—]\s+(.+)$/);
+    if(d){ans=d[1];concept=d[2]}else{const d2=ans.match(/^([A-Za-z0-9])\s*[-–—]\s*(.+)$/);if(d2){ans=d2[1];concept=d2[2]}}
+    out[+m[1]]={ans:ans.trim(),concept:concept.trim()}});
+  return out;
+}
+function lvResolve(raw,bank){
+  const r=lvNorm(raw),t=String(raw).trim();let i=bank.findIndex(b=>lvNorm(b)===r);if(i>=0)return i;
+  if(/^[a-z]$/i.test(t)){i=t.toUpperCase().charCodeAt(0)-65;if(i<bank.length)return i}
+  if(/^\d{1,2}$/.test(t)){i=+t-1;if(i>=0&&i<bank.length)return i}
+  return -1;
+}
 async function liveParse(){
   const st=document.getElementById('lv-status'),qf=document.getElementById('lv-qf').files[0],kf=document.getElementById('lv-kf').files[0];
   if(!document.getElementById('lv-title').value.trim()||!document.getElementById('lv-start').value||!qf||!kf){alert('Title, start time, questions file and answer key are required');return}
   try{
     st.textContent='Reading Word file (pictures and equations)...';
-    const warn=new Set(),paras=await liveDocxParas(qf,warn);
-    const qs=parseQuestions(groupParagraphsIntoQuestionBlocks(paras).join('\n@@QBLOCK@@\n')),ks=parseAnswerKey(await extractTextFromFile(kf));
-    const marks=parseFloat(document.getElementById('lv-marks').value)||1,bad=[];
+    const warn=new Set(),paras=await liveDocxParas(qf,warn),sec=lvSections(paras);
+    const blocks=groupParagraphsIntoQuestionBlocks(sec?sec.mcq:paras),qs=parseQuestions(blocks.join('\n@@QBLOCK@@\n'));
+    const keyText=/\.txt$/i.test(kf.name)?await kf.text():await extractTextFromFile(kf);
+    const ks=parseAnswerKey(keyText),kb=lvKeyMap(keyText),m=blocks.length;
+    const marks=parseFloat(document.getElementById('lv-marks').value)||1,bad=[],badF=[];
+    const h=t=>String(t||'').replace(/\n/g,'<br/>');
     const questions=Object.keys(qs).map(Number).sort((a,b)=>a-b).map(n=>{
-      const q=qs[n],k=ks[n],ans=k?'ABCD'.indexOf(k.answer):-1,h=t=>String(t||'').replace(/\n/g,'<br/>');
+      const q=qs[n],k=ks[n],ans=k?'ABCD'.indexOf(k.answer):-1;
       if(ans<0||!q.option_a||!q.option_b||!q.option_c||!q.option_d)bad.push(n);
       return {q:h(q.question),opts:[q.option_a,q.option_b,q.option_c,q.option_d].map(h),ans,marks,topic:(k&&k.concept)||''};
     });
+    let bank=[];
+    if(sec){
+      bank=lvBankItems(sec.bankParas);
+      if(bank.length<2){st.textContent='⚠ Fill-in-the-blank questions were found, but the list of answers could not be read. Type the answers, separated by commas, on a line just before the first blank question.';return}
+      sec.fib.forEach((p,j)=>{
+        const n=m+j+1;let cnt=0;
+        const stem=p.replace(/^\s*\d+[.)]\s*/,'').replace(/(<math[\s\S]*?<\/math>)|(_{2,}|\.{4,}|\u2026{2,}|\[\s*\])/g,(a,mm)=>mm?mm:(cnt++,'<span class="fib">______</span>'));
+        const k=kb[n],ans=k?lvResolve(k.ans,bank):-1;
+        if(cnt!==1||ans<0)badF.push(n);
+        questions.push({q:h(stem),opts:bank.slice(),ans,marks,topic:(k&&k.concept)||'',fib:true});
+      });
+      if(sec.skipped)warn.add(sec.skipped+' paragraph(s) after the first blank had no blank in them and were skipped.');
+    }
     if(!questions.length){st.textContent='No questions found — check the file format.';return}
     if(bad.length){st.textContent='⚠ Fix question(s) #'+bad.join(', ')+' (answer missing in key, or an option is blank).';return}
-    if(Object.keys(ks).length!==questions.length)warn.add(`Answer key has ${Object.keys(ks).length} answers but the paper has ${questions.length} questions.`);
+    if(badF.length){st.textContent='⚠ Fix fill-in-the-blank question(s) #'+badF.join(', ')+': each needs exactly one blank, and its answer in the key must be one of the words in the list (or that word’s letter/number).';return}
+    const keyN=Object.keys(ks).filter(n=>+n<=m).length+Object.keys(kb).filter(n=>+n>m).length;
+    if(keyN!==questions.length)warn.add(`Answer key has ${keyN} answers but the paper has ${questions.length} questions.`);
     livePending=questions;
-    st.innerHTML=`✓ ${questions.length} questions read.`+[...warn].map(w=>'<br><span style="color:#ffb347;">⚠ '+liveEsc(w)+'</span>').join('');
-    document.getElementById('lv-prev-body').innerHTML=questions.map((q,i)=>`<div style="margin-bottom:1.2rem;"><b>Q${i+1}.</b> ${q.q}${q.opts.map((o,j)=>`<div style="margin:.25rem 0 0 1rem;${j===q.ans?'color:#5fd38d;font-weight:600;':''}">${'ABCD'[j]}) ${o}</div>`).join('')}<div style="font-size:.7rem;color:var(--muted);margin-top:.3rem;">Topic: ${liveEsc(q.topic||'—')}</div></div>`).join('');
+    const nf=questions.filter(q=>q.fib).length;
+    st.innerHTML=`✓ ${questions.length} questions read`+(nf?` (${questions.length-nf} multiple-choice + ${nf} fill-in-the-blank, word list of ${bank.length})`:'')+'.'+[...warn].map(w=>'<br><span style="color:#ffb347;">⚠ '+liveEsc(w)+'</span>').join('');
+    let shown=false;
+    document.getElementById('lv-prev-body').innerHTML=questions.map((q,i)=>{
+      if(q.fib){const box=shown?'':`<div style="margin:0 0 1rem;padding:.7rem;border:1px dashed rgba(255,216,77,.4);border-radius:4px;"><div style="font-size:.7rem;color:var(--muted);margin-bottom:.4rem;">WORD LIST shown to students with every fill-in-the-blank question (${bank.length} words)</div>${bank.map((b,j)=>`<span style="display:inline-block;margin:.15rem;padding:.15rem .6rem;border:1px solid rgba(255,255,255,.25);border-radius:20px;">${lvLetter(j)}) ${b}</span>`).join('')}</div>`;shown=true;
+        return box+`<div style="margin-bottom:1.2rem;"><b>Q${i+1}.</b> ${q.q}<div style="margin:.25rem 0 0 1rem;color:#5fd38d;font-weight:600;">Answer: ${q.opts[q.ans]}</div><div style="font-size:.7rem;color:var(--muted);margin-top:.3rem;">Topic: ${liveEsc(q.topic||'—')}</div></div>`}
+      return `<div style="margin-bottom:1.2rem;"><b>Q${i+1}.</b> ${q.q}${q.opts.map((o,j)=>`<div style="margin:.25rem 0 0 1rem;${j===q.ans?'color:#5fd38d;font-weight:600;':''}">${lvLetter(j)}) ${o}</div>`).join('')}<div style="font-size:.7rem;color:var(--muted);margin-top:.3rem;">Topic: ${liveEsc(q.topic||'—')}</div></div>`}).join('');
     document.getElementById('lv-preview').style.display='block';
     if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([document.getElementById('lv-prev-body')]).catch(()=>{});
   }catch(e){st.textContent='Error: '+e.message}
@@ -3465,7 +3561,7 @@ async function liveCreateExam(){
   const title=document.getElementById('lv-title').value.trim();
   const {data,error}=await sb.rpc('live_create_exam',{p_title:title,p_class:document.getElementById('lv-class').value,
     p_start:new Date(document.getElementById('lv-start').value).toISOString(),p_dur:parseInt(document.getElementById('lv-dur').value)||40,
-    p_instr:document.getElementById('lv-ins').value,p_neg:parseFloat(document.getElementById('lv-neg').value)||0,p_questions:livePending,p_roster:roster,p_pin_mode:document.getElementById('lv-pinmode').value,p_allow_early:document.getElementById('lv-early').value==='1'});
+    p_instr:document.getElementById('lv-ins').value,p_neg:parseFloat(document.getElementById('lv-neg').value)||0,p_questions:livePending.map(({q,opts,ans,marks,topic})=>({q,opts,ans,marks,topic})),p_roster:roster,p_pin_mode:document.getElementById('lv-pinmode').value,p_allow_early:document.getElementById('lv-early').value==='1'});
   if(error){st.textContent='Error: '+error.message+' (if the paper has many large pictures, split it into two exams)';return}
   st.textContent=`✓ Exam created with ${data.questions} questions. Students open live.html.`;livePending=null;
   document.getElementById('lv-preview').style.display='none';await loadLiveExams();liveOpenResults(data.exam_id,title);
@@ -3525,7 +3621,7 @@ async function liveShowStudent(reg){
    <p style="font-size:.7rem;color:var(--muted);margin:1rem 0 .4rem;">Green = correct · Red = wrong · Grey = not answered (click a number to jump)</p>
    <div style="display:flex;gap:.35rem;flex-wrap:wrap;">${it.map(q=>`<button onclick="document.getElementById('lvq-${q.n}').scrollIntoView({behavior:'smooth'})" style="width:36px;height:36px;border-radius:3px;border:1px solid ${col(q)};background:${col(q)}33;color:inherit;cursor:pointer;">${q.n}</button>`).join('')}</div>
    ${it.map(q=>`<div id="lvq-${q.n}" style="margin-top:1rem;padding:1rem;border:1px solid ${col(q)};border-radius:4px;"><b>Q${q.n}.</b> ${q.q}
-     ${q.opts.map((o,i)=>`<div style="margin:.3rem 0;padding:.3rem .6rem;border-radius:3px;${i===q.correct?'background:rgba(95,211,141,.2);':i===q.given?'background:rgba(255,107,107,.2);':''}">${'ABCD'[i]}) ${o}${i===q.correct?' ✓':''}${i===q.given&&i!==q.correct?' ✗ (student’s answer)':''}</div>`).join('')}
+     ${q.opts.map((o,i)=>`<div style="margin:.3rem 0;padding:.3rem .6rem;border-radius:3px;${i===q.correct?'background:rgba(95,211,141,.2);':i===q.given?'background:rgba(255,107,107,.2);':''}">${String.fromCharCode(65+i)}) ${o}${i===q.correct?' ✓':''}${i===q.given&&i!==q.correct?' ✗ (student’s answer)':''}</div>`).join('')}
      <small style="color:var(--muted);">${q.given==null?'Not answered':q.given===q.correct?'Correct (+'+q.marks+')':'Wrong'}${q.topic?' · '+liveEsc(q.topic):''}</small></div>`).join('')}`;
   liveTypeset(b);
 }
@@ -3577,7 +3673,7 @@ const liveQ=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
 function liveCSV(){liveDownload(liveExamTitle+' - marks.csv','Rank,Reg,Name,Status,Marks,Total,Percentage,PageExits\n'+liveRows.map(r=>{const s=liveRows.filter(x=>x.submitted&&x.score>r.score).length+1;return [r.submitted?s:'',r.reg,liveQ(r.name),r.submitted?'Submitted':r.joined?'In progress':'Absent',r.score??'',r.total??'',r.percentage??'',r.switches??''].join(',')}).join('\n'))}
 async function liveResponsesCSV(){
   const {data}=await sb.rpc('live_admin_responses',{p_exam:liveExamId});if(!data||!data.keys)return;
-  const L=i=>i==null||i===''?'':'ABCD'[i],head=['Reg','Name','Marks','Total','%','PageExits',...data.keys.map(k=>'Q'+k.idx)].join(',');
+  const L=i=>i==null||i===''?'':String.fromCharCode(65+i),head=['Reg','Name','Marks','Total','%','PageExits',...data.keys.map(k=>'Q'+k.idx)].join(',');
   const key=['','ANSWER KEY','','','','',...data.keys.map(k=>L(k.answer))].join(',');
   liveDownload(liveExamTitle+' - responses.csv',[head,key,...data.rows.map(r=>[r.reg,liveQ(r.name),r.score,r.total,r.pct,r.switches,...data.keys.map(k=>L(r.answers[k.idx]))].join(','))].join('\n'));
 }
@@ -3847,7 +3943,7 @@ async function liveShowReview(id,btn){
   const box=btn.closest('.upload-section').querySelector('.lv-rev');if(box.innerHTML){box.innerHTML='';return}
   const {data}=await sb.rpc('live_my_review',{p_exam:id});
   box.innerHTML=(data||[]).map(q=>{const ok=q.given===q.correct,sk=q.given==null;return `<div style="margin-top:1rem;padding:1rem;border:1px solid ${sk?'rgba(255,255,255,.2)':ok?'#5fd38d':'#ff6b6b'};border-radius:4px;"><b>Q${q.n}.</b> ${q.q}
-   ${q.opts.map((o,i)=>`<div style="margin:.3rem 0;padding:.3rem .6rem;border-radius:3px;${i===q.correct?'background:rgba(95,211,141,.2);':i===q.given?'background:rgba(255,107,107,.2);':''}">${'ABCD'[i]}) ${o}${i===q.correct?' ✓':''}${i===q.given&&!ok?' ✗ (your answer)':''}</div>`).join('')}
+   ${q.opts.map((o,i)=>`<div style="margin:.3rem 0;padding:.3rem .6rem;border-radius:3px;${i===q.correct?'background:rgba(95,211,141,.2);':i===q.given?'background:rgba(255,107,107,.2);':''}">${String.fromCharCode(65+i)}) ${o}${i===q.correct?' ✓':''}${i===q.given&&!ok?' ✗ (your answer)':''}</div>`).join('')}
    <small style="color:var(--muted);">${sk?'Not attempted':ok?'Correct (+'+q.marks+')':'Wrong'}${q.topic?' · '+liveEsc(q.topic):''}</small></div>`}).join('')||'<p>Not available.</p>';
   liveTypeset(box);
 }
@@ -3861,7 +3957,7 @@ async function loadRevise(){
   let last=null;
   el.innerHTML=`<p style="color:var(--muted);margin-bottom:1rem;">${items.length} question(s) to revise</p>`+items.map(it=>{const d=it.qdata,h=last!==d.topic?`<h4 style="color:var(--gold);margin:1.4rem 0 .5rem;">${liveEsc(d.topic||'General')}</h4>`:'';last=d.topic;
    return h+`<div id="rv-${it.id}" class="upload-section" style="margin-bottom:.8rem;"><small style="color:var(--muted);">${it.source==='live'?'Live exam':'Practice test'} · ${liveEsc(d.exam||'')}</small><div style="margin:.4rem 0;">${liveRich(d,d.question)}</div>
-   ${(d.options||[]).map((o,i)=>`<div style="margin:.25rem 0;padding:.3rem .6rem;border-radius:3px;${i===d.correct?'background:rgba(95,211,141,.2);':i===d.given?'background:rgba(255,107,107,.2);':''}">${'ABCD'[i]}) ${liveRich(d,o)}${i===d.correct?' ✓ correct':''}${i===d.given?' ✗ your answer':''}</div>`).join('')}
+   ${(d.options||[]).map((o,i)=>`<div style="margin:.25rem 0;padding:.3rem .6rem;border-radius:3px;${i===d.correct?'background:rgba(95,211,141,.2);':i===d.given?'background:rgba(255,107,107,.2);':''}">${String.fromCharCode(65+i)}) ${liveRich(d,o)}${i===d.correct?' ✓ correct':''}${i===d.given?' ✗ your answer':''}</div>`).join('')}
    <button class="btn-delete" style="margin-top:.5rem;" onclick="markRevised('${it.id}')">✓ Revised</button></div>`}).join('');
   liveTypeset(el);
 }
