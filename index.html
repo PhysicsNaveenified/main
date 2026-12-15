@@ -1507,7 +1507,7 @@ body{padding-top:calc(var(--nav-h,70px) + var(--tick-h,40px));}
           </div>
           <div class="sim-item" onclick="openYT('https://physicsnaveenified.github.io/main/optics.html')">
             <p class="sim-title">Reflection, Refraction and lens</p>
-            <p class="sim-desc">Lool at objects through lens and how light ray behaves.</p>
+            <p class="sim-desc">Look at objects through lens and how light ray behaves.</p>
           </div>
           <div class="sim-item" onclick="openYT('https://physicsnaveenified.github.io/main/Nuclei_simulation.html')">
             <p class="sim-title">Atom and Nuclear structure</p>
@@ -2289,7 +2289,7 @@ function lsSheetHtml(d){
   const un=d.items.filter(q=>q.given==null).length;
   let h=`<div class="ls-head"><h3>${lsEsc(d.title)}</h3><p>${lsEsc(d.name||'')} · ${lsEsc(d.reg)} · Class ${lsEsc(d.class)} · ${new Date(d.start_at).toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}</p><div class="ls-stats"><span><b>${d.score}/${d.total}</b>Marks</span><span><b>${d.percentage}%</b>Percentage</span><span><b>${d.correct}</b>Correct</span><span><b>${d.wrong}</b>Wrong</span><span><b>${un}</b>Not attempted</span></div></div>`;
   d.items.forEach(q=>{const sk=q.given==null,ok=q.given===q.correct;
-    h+=`<div class="ls-q ${sk?'skip':ok?'ok':'bad'}"><div class="ls-qt"><b>Q${q.n}.</b> ${q.q}</div>`+q.opts.map((o,i)=>`<div class="ls-opt ${i===q.correct?'cor':i===q.given?'wrg':''}"><b>${'ABCD'[i]})</b> <span>${o}</span>${i===q.correct?' <em>✓ Correct answer</em>':''}${i===q.given&&!ok?' <em>✗ Your answer</em>':''}${i===q.given&&ok?' <em>(Your answer)</em>':''}</div>`).join('')+`<small>${sk?'Not attempted':ok?'Correct (+'+q.marks+')':'Wrong'}${q.topic?' · '+lsEsc(q.topic):''}</small></div>`});
+    h+=`<div class="ls-q ${sk?'skip':ok?'ok':'bad'}"><div class="ls-qt"><b>Q${q.n}.</b> ${q.q}</div>`+q.opts.map((o,i)=>`<div class="ls-opt ${i===q.correct?'cor':i===q.given?'wrg':''}"><b>${String.fromCharCode(65+i)})</b> <span>${o}</span>${i===q.correct?' <em>✓ Correct answer</em>':''}${i===q.given&&!ok?' <em>✗ Your answer</em>':''}${i===q.given&&ok?' <em>(Your answer)</em>':''}</div>`).join('')+`<small>${sk?'Not attempted':ok?'Correct (+'+q.marks+')':'Wrong'}${q.topic?' · '+lsEsc(q.topic):''}</small></div>`});
   return h;
 }
 async function lsOpen(p,id){
