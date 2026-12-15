@@ -36,6 +36,8 @@ select option{background:var(--navy)}
 .stat{border:1px solid var(--line);border-radius:4px;padding:.9rem;text-align:center}.stat b{display:block;font:700 1.5rem 'Space Mono',monospace;color:var(--gold)}.stat span{font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
 #ov{display:none;position:fixed;inset:0;background:rgba(5,9,25,.97);z-index:99;place-items:center;text-align:center;padding:2rem}
 #warn{display:none;background:rgba(255,107,107,.15);border:1px solid var(--red);color:var(--red);padding:.6rem 1rem;border-radius:3px;font-size:.8rem;margin-top:.6rem}
+.fib{display:inline-block;min-width:110px;padding:0 .6rem;margin:0 .2rem;border-bottom:2px solid var(--gold);text-align:center;color:var(--blue);font-weight:600}
+.bank{display:flex;flex-wrap:wrap;gap:.6rem}.bank .opt{width:auto;margin:0;padding:.6rem 1rem}.bank .bh{width:100%;margin:0 0 .2rem}
 </style></head><body>
 
 <div id="s-login" class="scr on">
@@ -194,7 +196,7 @@ async function startExam(){
     if(d&&d.msg==='session')return sessionLost();await new Promise(x=>setTimeout(x,800))}while(++tries<20);
   if(!d||!d.ok){alert('Could not load questions. Tell your teacher.');return}
   const r=rng(S.examId+S.reg);
-  Q=shuf(d.questions.map(q=>({id:q.id,q:q.q,opts:shuf(q.opts.map((t,o)=>({o,t})),r)})),r);
+  Q=shuf(d.questions.map(q=>({id:q.id,q:q.q,fib:/class="fib"/.test(q.q),opts:/class="fib"/.test(q.q)?q.opts.map((t,o)=>({o,t})):shuf(q.opts.map((t,o)=>({o,t})),r)})),r);
   running=true;cur=0;show('s-exam');
   $('e-title').textContent=S.exam.title;$('e-who').textContent=S.name+' · '+S.reg;
   if(S.exam.allow_early){$('subbtn').style.display='';$('subnote').style.display='none'}
@@ -207,8 +209,13 @@ function tick(){
   lockExam();
 }
 function paint(){
-  const q=Q[cur];$('e-num').textContent=`Question ${cur+1} of ${Q.length}`;$('e-q').innerHTML=q.q;$('revbtn').textContent=S.answers['r'+q.id]?'⚑ Marked (click to unmark)':'⚑ Mark for review';
-  $('e-opts').innerHTML=q.opts.map((o,i)=>`<button class="opt ${S.answers[q.id]===o.o?'sel':''}" onclick="pick(${o.o})"><b>${'ABCD'[i]}</b><span>${o.t}</span></button>`).join('');
+  const q=Q[cur];$('e-num').textContent=`Question ${cur+1} of ${Q.length}`;$('revbtn').textContent=S.answers['r'+q.id]?'⚑ Marked (click to unmark)':'⚑ Mark for review';
+  let qh=q.q;
+  if(q.fib){const sel=q.opts.find(o=>o.o===S.answers[q.id]);   // fill-in-the-blank: show the chosen word inside the blank
+    qh=qh.replace(/<span class="fib">[\s\S]*?<\/span>/,'<span class="fib">'+(sel?sel.t:'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;')+'</span>')}
+  $('e-q').innerHTML=qh;
+  $('e-opts').className=q.fib?'bank':'';
+  $('e-opts').innerHTML=(q.fib?'<p class="eyebrow bh">Choose the word that fills the blank</p>':'')+q.opts.map((o,i)=>`<button class="opt ${S.answers[q.id]===o.o?'sel':''}" onclick="pick(${o.o})">${q.fib?'':'<b>'+String.fromCharCode(65+i)+'</b>'}<span>${o.t}</span></button>`).join('');
   $('e-pal').innerHTML=Q.map((x,i)=>`<button class="${S.answers[x.id]!=null?'done':''} ${S.answers['r'+x.id]?'rev':''} ${i===cur?'cur':''}" onclick="cur=${i};paint()">${i+1}</button>`).join('');
   if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([$('e-q'),$('e-opts')]).catch(()=>{});
 }
@@ -246,7 +253,7 @@ async function submit(auto,why){
 function sheetHtml(items){
   return '<p class="eyebrow">Response sheet</p>'+items.map(q=>{const sk=q.given==null,ok=q.given===q.correct;
     return `<div style="margin-top:1rem;padding:1rem;border:1px solid ${sk?'rgba(255,255,255,.2)':ok?'var(--green)':'var(--red)'};border-radius:4px"><div class="qtext" style="margin:0 0 .6rem"><b>Q${q.n}.</b> ${q.q}</div>`+
-    q.opts.map((o,i)=>`<div class="opt" style="cursor:default;${i===q.correct?'background:rgba(95,211,141,.2);border-color:var(--green);':i===q.given?'background:rgba(255,107,107,.2);border-color:var(--red);':''}"><b>${'ABCD'[i]}</b><span>${o}${i===q.correct?' ✓':''}${i===q.given&&!ok?' ✗ your answer':''}</span></div>`).join('')+
+    q.opts.map((o,i)=>`<div class="opt" style="cursor:default;${i===q.correct?'background:rgba(95,211,141,.2);border-color:var(--green);':i===q.given?'background:rgba(255,107,107,.2);border-color:var(--red);':''}"><b>${String.fromCharCode(65+i)}</b><span>${o}${i===q.correct?' ✓':''}${i===q.given&&!ok?' ✗ your answer':''}</span></div>`).join('')+
     `<small style="color:var(--muted)">${sk?'Not attempted':ok?'Correct (+'+q.marks+')':'Wrong'}${q.topic?' · '+esc(q.topic):''}</small></div>`}).join('');
 }
 async function loadSheet(){
