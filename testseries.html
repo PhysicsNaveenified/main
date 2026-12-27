@@ -3041,8 +3041,8 @@ let loadedFib = null, loadedFibKey = null;
 // line breaks, and (more commonly) a question typed with the stem and each
 // option as its own separate paragraph.
 function groupParagraphsIntoQuestionBlocks(paragraphTexts) {
-  const OPT = (L) => `\\(?${L}\\)?[.)]\\s`;
-  const fullOptionSeq = new RegExp(OPT('A') + '[\\s\\S]*?' + OPT('B') + '[\\s\\S]*?' + OPT('C') + '[\\s\\S]*?' + OPT('D'), 'i');
+  const OPT = (L) => `\\(${L}\\)\\.?\\s*`;
+  const fullOptionSeq = new RegExp(OPT('A') + '[\\s\\S]*?' + OPT('B') + '[\\s\\S]*?' + OPT('C') + '[\\s\\S]*?' + OPT('D'));
 
   // Some documents use a line break (Shift+Enter) instead of a paragraph break
   // between one question's last option and the next question's stem, so
@@ -3166,7 +3166,7 @@ async function extractTextFromFile(file) {
 }
 
 function parseQuestions(text) {
-  const OPT = (L) => `\\(?${L}\\)?[.)]\\s*`; // matches A) A. (A) (A.) — case-insensitive
+  const OPT = (L) => `\\(${L}\\)\\.?\\s*`; // only (A) (B) (C) (D): capital letter inside both brackets
   const out = {};
 
   if (text.includes('@@QBLOCK@@')) {
@@ -3182,11 +3182,11 @@ function parseQuestions(text) {
       const imgDataMatch = rest.match(/\[\[IMG_DATA:(\d+)\]\]/);
       const imgUrlMatch = rest.match(/\[IMG:\s*(.+?)\]/);
       const cleanedRest = rest.replace(/\[\[IMG_DATA:\d+\]\]/g, '').replace(/\[IMG:\s*.+?\]/, '');
-      const qMatch = cleanedRest.match(new RegExp(`([\\s\\S]+?)${OPT('A')}`, 'i'));
-      const aMatch = cleanedRest.match(new RegExp(`${OPT('A')}([\\s\\S]*?)\\s*${OPT('B')}`, 'i'));
-      const bMatch = cleanedRest.match(new RegExp(`${OPT('B')}([\\s\\S]*?)\\s*${OPT('C')}`, 'i'));
-      const cMatch = cleanedRest.match(new RegExp(`${OPT('C')}([\\s\\S]*?)\\s*${OPT('D')}`, 'i'));
-      const dMatch = cleanedRest.match(new RegExp(`${OPT('D')}([\\s\\S]*)`, 'i'));
+      const qMatch = cleanedRest.match(new RegExp(`([\\s\\S]+?)${OPT('A')}`));
+      const aMatch = cleanedRest.match(new RegExp(`${OPT('A')}([\\s\\S]*?)\\s*${OPT('B')}`));
+      const bMatch = cleanedRest.match(new RegExp(`${OPT('B')}([\\s\\S]*?)\\s*${OPT('C')}`));
+      const cMatch = cleanedRest.match(new RegExp(`${OPT('C')}([\\s\\S]*?)\\s*${OPT('D')}`));
+      const dMatch = cleanedRest.match(new RegExp(`${OPT('D')}([\\s\\S]*)`));
       if (qMatch && aMatch && bMatch && cMatch && dMatch) {
         out[num] = {
           question: qMatch[1].replace(/\s+/g,' ').trim(),
@@ -3212,11 +3212,11 @@ function parseQuestions(text) {
     const imgDataMatch = rest.match(/\[\[IMG_DATA:(\d+)\]\]/);
     const imgUrlMatch = rest.match(/\[IMG:\s*(.+?)\]/);
     const cleanedRest = rest.replace(/\[\[IMG_DATA:\d+\]\]/g, '').replace(/\[IMG:\s*.+?\]/, '');
-    const qMatch = cleanedRest.match(new RegExp(`([\\s\\S]+?)${OPT('A')}`, 'i'));
-    const aMatch = cleanedRest.match(new RegExp(`${OPT('A')}([\\s\\S]*?)\\s*${OPT('B')}`, 'i'));
-    const bMatch = cleanedRest.match(new RegExp(`${OPT('B')}([\\s\\S]*?)\\s*${OPT('C')}`, 'i'));
-    const cMatch = cleanedRest.match(new RegExp(`${OPT('C')}([\\s\\S]*?)\\s*${OPT('D')}`, 'i'));
-    const dMatch = cleanedRest.match(new RegExp(`${OPT('D')}([\\s\\S]*)`, 'i'));
+    const qMatch = cleanedRest.match(new RegExp(`([\\s\\S]+?)${OPT('A')}`));
+    const aMatch = cleanedRest.match(new RegExp(`${OPT('A')}([\\s\\S]*?)\\s*${OPT('B')}`));
+    const bMatch = cleanedRest.match(new RegExp(`${OPT('B')}([\\s\\S]*?)\\s*${OPT('C')}`));
+    const cMatch = cleanedRest.match(new RegExp(`${OPT('C')}([\\s\\S]*?)\\s*${OPT('D')}`));
+    const dMatch = cleanedRest.match(new RegExp(`${OPT('D')}([\\s\\S]*)`));
     if (qMatch && aMatch && bMatch && cMatch && dMatch) {
       out[num] = {
         question: qMatch[1].replace(/\s+/g,' ').trim(),
@@ -3495,7 +3495,7 @@ async function liveDocxParas(file,warn){
 /* ===== Fill-in-the-blanks (word list) support ===== */
 const LV_BLANK=/_{2,}|\.{4,}|\u2026{2,}|\[\s*\]/,   // a blank = __ (two or more underscores), ...., …… or [ ]
   
-  LV_MCQ_SEQ=/\(?A\)?[.)]\s[\s\S]*?\(?B\)?[.)]\s/i,LV_OPT_START=/^\s*\(?[A-D]\)?[.)]\s/i,LV_A_START=/^\s*\(?A\)?[.)]\s/i,
+  LV_MCQ_SEQ=/\(A\)[\s\S]*?\(B\)/,LV_OPT_START=/^\s*\([A-D]\)/,LV_A_START=/^\s*\(A\)/,
   LV_HEAD=/fill in|choose|select|word ?bank|word list|from the (?:list|box|following|given)|options|answers|given below|^\s*(?:words?|list|bank)\s*[:：]/i;
 const lvPlain=h=>String(h||'').replace(/<math[\s\S]*?<\/math>/g,' ').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
 const lvNorm=h=>lvPlain(h).replace(/\s+/g,' ').trim().replace(/[.;,]+$/,'').toLowerCase();
