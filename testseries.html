@@ -815,6 +815,18 @@ body{padding-top:calc(var(--nav-h,64px) + 36px);}
     <textarea id="lv-ins" class="form-input" rows="5" style="margin-top:.6rem;" placeholder="Instructions shown to students before the exam starts"></textarea>
     <div style="margin-top:.6rem;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;"><span style="font-size:.8rem;color:var(--muted);">Fill the students from a saved class list:</span><button type="button" class="btn-delete" id="lv-load11" onclick="liveLoadClass('11')">Class 11</button><button type="button" class="btn-delete" id="lv-load12" onclick="liveLoadClass('12')">Class 12</button><span id="lv-load-note" style="font-size:.75rem;color:var(--muted);"></span></div>
     <textarea id="lv-roster" class="form-input" rows="5" style="margin-top:.6rem;" placeholder="Students — one per line:  register number, name&#10;e.g.  21001, Anita Rao"></textarea>
+    <div id="lv-bank" style="margin-top:1rem;padding:1rem;border:1px solid rgba(255,216,77,.25);border-radius:4px;">
+      <p style="font-size:.85rem;color:var(--gold);margin-bottom:.2rem;">Option 1 — build the paper from the question bank (no Word file needed)</p>
+      <p style="font-size:.75rem;color:var(--muted);margin-bottom:.6rem;">Tick one or more chapters of the class chosen above. Numbers in brackets show how many questions the bank has for that chapter.</p>
+      <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end;">
+        <select id="lvb-type" data-hint="Test type in the bank" onchange="liveBankCounts()" class="form-input" style="flex:1;min-width:150px;"><option value="">All test types</option><option value="Board">Board</option><option value="CET">CET / NEET</option><option value="JEE">JEE</option></select>
+        <input id="lvb-per" type="number" min="1" class="form-input" style="flex:1;min-width:170px;" placeholder="Questions from each chapter (blank = all)"/>
+      </div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.8rem 0 .5rem;"><span style="font-size:.8rem;color:var(--muted);">Chapters:</span><button type="button" class="btn-delete" onclick="liveBankAll(true)">Select all</button><button type="button" class="btn-delete" onclick="liveBankAll(false)">Clear</button></div>
+      <div id="lvb-chapters" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:.4rem 1rem;"></div>
+      <button class="btn-primary" style="margin-top:.9rem;" onclick="liveBankLoad()">Load questions from the bank &amp; preview</button>
+    </div>
+    <p style="font-size:.85rem;color:var(--gold);margin:1.2rem 0 0;">Option 2 — upload Word files</p>
     <p style="font-size:.7rem;color:var(--muted);margin-top:.8rem;">Questions file (.docx)</p><input type="file" id="lv-qf" accept=".docx"/>
     <p style="font-size:.7rem;color:var(--muted);margin-top:.6rem;">Answer key file (.docx / .txt)</p><input type="file" id="lv-kf" accept=".docx,.txt"/>
     <button class="btn-primary" style="margin-top:1rem;" onclick="liveParse()">1. Read files &amp; preview</button>
@@ -3041,7 +3053,7 @@ let loadedFib = null, loadedFibKey = null;
 // line breaks, and (more commonly) a question typed with the stem and each
 // option as its own separate paragraph.
 function groupParagraphsIntoQuestionBlocks(paragraphTexts) {
-  const OPT = (L) => `\\(${L}\\)\\.?\\s*`;
+  const OPT = (L) => `\\(?${L}\\)?[.)]\\s`;
   const fullOptionSeq = new RegExp(OPT('A') + '[\\s\\S]*?' + OPT('B') + '[\\s\\S]*?' + OPT('C') + '[\\s\\S]*?' + OPT('D'));
 
   // Some documents use a line break (Shift+Enter) instead of a paragraph break
@@ -3166,7 +3178,7 @@ async function extractTextFromFile(file) {
 }
 
 function parseQuestions(text) {
-  const OPT = (L) => `\\(${L}\\)\\.?\\s*`; // only (A) (B) (C) (D): capital letter inside both brackets
+  const OPT = (L) => `\\(?${L}\\)?[.)]\\s*`; // matches A) A. (A) (A.) — capital letters only
   const out = {};
 
   if (text.includes('@@QBLOCK@@')) {
@@ -3495,7 +3507,7 @@ async function liveDocxParas(file,warn){
 /* ===== Fill-in-the-blanks (word list) support ===== */
 const LV_BLANK=/_{2,}|\.{4,}|\u2026{2,}|\[\s*\]/,   // a blank = __ (two or more underscores), ...., …… or [ ]
   
-  LV_MCQ_SEQ=/\(A\)[\s\S]*?\(B\)/,LV_OPT_START=/^\s*\([A-D]\)/,LV_A_START=/^\s*\(A\)/,
+  LV_MCQ_SEQ=/\(?A\)?[.)]\s[\s\S]*?\(?B\)?[.)]\s/,LV_OPT_START=/^\s*\(?[A-D]\)?[.)]\s/,LV_A_START=/^\s*\(?A\)?[.)]\s/,
   LV_HEAD=/fill in|choose|select|word ?bank|word list|from the (?:list|box|following|given)|options|answers|given below|^\s*(?:words?|list|bank)\s*[:：]/i;
 const lvPlain=h=>String(h||'').replace(/<math[\s\S]*?<\/math>/g,' ').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
 const lvNorm=h=>lvPlain(h).replace(/\s+/g,' ').trim().replace(/[.;,]+$/,'').toLowerCase();
@@ -3914,10 +3926,62 @@ async function liveLoadClass(c,quiet){
   const {data,error}=await liveRpc('live_roster_get',{p_class:c});
   if(error){if(!quiet)alert(error.message);return}
   if(!data||!data.length){if(!quiet)alert('No saved list for Class '+c+' yet. Upload it in “Class student lists” below, or paste the students in the box.');return}
-  ta.value=data.map(s=>s.reg+', '+(s.name||'')).join('\n');document.getElementById('lv-class').value=c;
+  ta.value=data.map(s=>s.reg+', '+(s.name||'')).join('\n');document.getElementById('lv-class').value=c;liveBankRender();
   document.getElementById('lv-load-note').textContent='Loaded '+data.length+' students from the Class '+c+' list. You can still edit the box.';
 }
-function liveClassChanged(){if(!document.getElementById('lv-roster').value.trim())liveLoadClass(document.getElementById('lv-class').value,true)}
+function liveClassChanged(){liveBankRender();if(!document.getElementById('lv-roster').value.trim())liveLoadClass(document.getElementById('lv-class').value,true)}
+// ═══ LIVE EXAM: build the paper from the question bank by ticking chapters ═══
+let lvbTok=0;
+function liveBankRender(){
+  const box=document.getElementById('lvb-chapters');if(!box)return;
+  const cls=document.getElementById('lv-class').value,names=cls==='11'?CLASS11_CHAPTERS:CLASS12_CHAPTERS;
+  box.innerHTML=names.map((n,i)=>`<label style="display:flex;gap:.5rem;align-items:flex-start;font-size:.82rem;cursor:pointer;"><input type="checkbox" class="lvb-ch" value="${i+1}" style="margin-top:.2rem;"/><span>Ch ${i+1}: ${liveEsc(n)} <small id="lvb-n${i+1}" style="color:var(--muted);"></small></span></label>`).join('');
+  liveBankCounts();
+}
+async function liveBankCounts(){
+  const tok=++lvbTok,cls=document.getElementById('lv-class').value,type=document.getElementById('lvb-type').value,names=cls==='11'?CLASS11_CHAPTERS:CLASS12_CHAPTERS;
+  await Promise.all(names.map(async(_,i)=>{
+    try{let q=sb.from('questions').select('id',{count:'exact',head:true}).eq('class',cls).eq('chapter',i+1);if(type)q=q.eq('test_type',type);
+      const r=await q;if(tok!==lvbTok)return;const el=document.getElementById('lvb-n'+(i+1));if(el)el.textContent=r.error?'':'('+(r.count||0)+')'}catch(e){}
+  }));
+}
+function liveBankAll(on){document.querySelectorAll('.lvb-ch').forEach(c=>c.checked=on)}
+async function liveBankLoad(){
+  const st=document.getElementById('lv-status');
+  if(!document.getElementById('lv-title').value.trim()||!document.getElementById('lv-start').value){alert('Enter the exam title and the start date/time first');return}
+  const cls=document.getElementById('lv-class').value,type=document.getElementById('lvb-type').value,names=cls==='11'?CLASS11_CHAPTERS:CLASS12_CHAPTERS;
+  const chs=[...document.querySelectorAll('.lvb-ch:checked')].map(c=>+c.value);
+  if(!chs.length){alert('Tick at least one chapter');return}
+  const per=parseInt(document.getElementById('lvb-per').value)||0,marks=parseFloat(document.getElementById('lv-marks').value)||1;
+  st.textContent='Loading questions from the bank...';
+  try{
+    const res=await Promise.all(chs.map(async ch=>{let q=sb.from('questions').select('*').eq('class',cls).eq('chapter',ch);if(type)q=q.eq('test_type',type);const r=await q.limit(2000);if(r.error)throw r.error;return r.data||[]}));
+    const questions=[],info=[],skipped=[];
+    res.forEach((rows,k)=>{
+      const ch=chs[k],topic=names[ch-1],conv=[];
+      rows.forEach(r=>{   // convert first, so unusable questions are never counted towards the number requested
+        const fi=fibInfo(r);
+        if(fi){conv.push({q:fi.stem,opts:fi.bank.slice(),ans:fi.ans,marks,topic,fib:true});return}
+        const ans='ABCD'.indexOf(r.correct_answer),opts=[r.option_a,r.option_b,r.option_c,r.option_d].map(o=>fixOptionImages(o||''));
+        if(ans<0||opts.some(o=>!String(o).trim())){skipped.push('Ch '+ch);return}
+        conv.push({q:String(r.question||'')+(r.image_url?'<br/><img src="'+driveDirectUrl(r.image_url)+'"/>':''),opts,ans,marks,topic});
+      });
+      const avail=conv.length;let pick=conv;
+      if(per&&avail>per){pick=conv.slice();for(let i=pick.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pick[i],pick[j]]=[pick[j],pick[i]]}pick=pick.slice(0,per)}   // random pick
+      questions.push(...pick);
+      info.push('Ch '+ch+': '+pick.length+(pick.length<avail?' of '+avail:''));
+    });
+    if(!questions.length){st.textContent='⚠ The bank has no questions for the ticked chapters'+(type?' ('+type+')':'')+'.';return}
+    livePending=questions;
+    const nf=questions.filter(q=>q.fib).length;
+    st.innerHTML='✓ '+questions.length+' questions loaded from the bank'+(nf?' ('+nf+' fill-in-the-blank)':'')+' — '+liveEsc(info.join(' · '))+'.'+(skipped.length?'<br><span style="color:#ffb347;">⚠ '+skipped.length+' question(s) skipped (blank option or answer): '+liveEsc([...new Set(skipped)].join(', '))+'</span>':'')+(chs.some((c,k)=>!res[k].length)?'<br><span style="color:#ffb347;">⚠ No questions in the bank for: '+chs.filter((c,k)=>!res[k].length).map(c=>'Ch '+c).join(', ')+'</span>':'');
+    document.getElementById('lv-prev-body').innerHTML=questions.map((q,i)=>q.fib?
+      `<div style="margin-bottom:1.2rem;"><small style="color:var(--gold);">${liveEsc(q.topic)}</small><br><b>Q${i+1}.</b> ${q.q}<div style="margin:.25rem 0 0 1rem;font-size:.8rem;color:var(--muted);">Word list: ${q.opts.join(', ')}</div><div style="margin:.25rem 0 0 1rem;color:#5fd38d;font-weight:600;">Answer: ${q.opts[q.ans]}</div></div>`:
+      `<div style="margin-bottom:1.2rem;"><small style="color:var(--gold);">${liveEsc(q.topic)}</small><br><b>Q${i+1}.</b> ${q.q}${q.opts.map((o,j)=>`<div style="margin:.25rem 0 0 1rem;${j===q.ans?'color:#5fd38d;font-weight:600;':''}">${lvLetter(j)}) ${o}</div>`).join('')}</div>`).join('');
+    document.getElementById('lv-preview').style.display='block';
+    if(window.MathJax&&MathJax.typesetPromise)MathJax.typesetPromise([document.getElementById('lv-prev-body')]).catch(()=>{});
+  }catch(e){st.textContent='Error: '+(e.message||e)}
+}
 // ═══ RECENT ACTIVITY ═══
 function logActivity(kind,label){   // records a document opening / test start; shown in the master "Recent Activity" tab
   try{if(!currentUser)return;Promise.resolve(sb.from('activity_log').insert({user_id:currentUser.id,kind:kind,label:String(label).slice(0,190),class:(typeof getActiveClass==='function'?getActiveClass():null)})).catch(()=>{})}catch(e){}
@@ -4055,7 +4119,7 @@ function switchMasterTab(tab) {
   if (tab === 'feedback') loadFeedbackList();
   if (tab === 'insights') loadInsights();
   if (tab === 'boardqa') loadQAManageList();
-  if (tab === 'live') { loadLiveExams(); loadReportAccess(); loadClassCounts(); }
+  if (tab === 'live') { loadLiveExams(); loadReportAccess(); loadClassCounts(); liveBankRender(); }
   if (tab === 'students') loadLiveDashboard();
   if (tab === 'activity') loadActivity();
 }
