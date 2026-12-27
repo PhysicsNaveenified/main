@@ -319,6 +319,11 @@ body{padding-top:calc(var(--nav-h,64px) + 36px);}
 @media(max-width:768px){
   .announce-ticker-track{font-size:0.62rem;animation-duration:30s;}
 }
+.fib{display:inline-block;min-width:110px;padding:0 .6rem;margin:0 .2rem;border-bottom:2px solid var(--gold);text-align:center;color:var(--blue);font-weight:600}
+.options-list.fib-bank{flex-direction:row;flex-wrap:wrap;gap:.6rem}
+.fib-bank .option-label{width:auto;padding:.6rem 1.1rem}
+.fib-bank .option-label input[type=radio]{display:none}
+.fib-head{width:100%;font-family:'Space Mono',monospace;font-size:.58rem;letter-spacing:2px;text-transform:uppercase;color:var(--blue);margin-bottom:.2rem}
 </style>
 </head>
 <body>
@@ -1041,6 +1046,7 @@ body{padding-top:calc(var(--nav-h,64px) + 36px);}
     <code>1. What is the SI unit of force?<br>A) Joule&nbsp; B) Newton&nbsp; C) Watt&nbsp; D) Pascal</code><br><br>
     <strong>Answer key file</strong> — number, dot, correct letter (concept optional after a dash):<br>
     <code>1. B - Newton's Laws<br>2. C</code><br><br>
+    <strong>Fill in the blanks:</strong> put them after the multiple-choice questions, write each blank as <code>______</code> (one per question), and type the list of answers on a line just before the first blank question, separated by commas (e.g. <code>Choose from: strain, plane angle, temperature</code>). In the answer key continue the numbering and write the word: <code>21. temperature</code>.<br><br>
     <strong>Images/diagrams (Word only):</strong> just insert the picture directly under the relevant question in the .docx — it's picked up automatically and uploaded with the question, no <code>[IMG: url]</code> tag needed. For equations, insert them as a picture too (Word's native typed equations aren't picture objects, so they can't be auto-extracted) — e.g. use Word's "Save as Picture" on the equation, or paste a screenshot of it.
   </p>
 
@@ -2323,16 +2329,9 @@ async function startTest(chapter, chapterName) {
   container.innerHTML = questions.map((q, i) => `
     <div class="question-card" id="qcard-${i}">
       <p class="q-number">Question ${i + 1} of ${questions.length}</p>
-      <p class="q-text">${q.question}</p>
+      <p class="q-text">${qStemHtml(q, i)}</p>
       ${q.image_url ? `<img src="${driveDirectUrl(q.image_url)}" alt="Question image" style="max-width:100%;border-radius:3px;margin-bottom:1.2rem;"/>` : ''}
-      <div class="options-list">
-        ${['A','B','C','D'].map(opt => `
-          <label class="option-label ${userAnswers[i] === opt ? 'selected' : ''}" id="opt-${i}-${opt}" onclick="selectAnswer(${i},'${opt}',this)">
-            <input type="radio" name="q${i}" value="${opt}" ${userAnswers[i] === opt ? 'checked' : ''}/>
-            <span><strong>${opt}.</strong> ${fixOptionImages(q['option_' + opt.toLowerCase()])}</span>
-          </label>
-        `).join('')}
-      </div>
+      ${optionsBlock(q, i)}
       <button class="btn-mark ${markedForReview[i] ? 'active' : ''}" id="mark-${i}" onclick="toggleMarkForReview(${i})">
         ${markedForReview[i] ? '🚩 Marked for Review' : '🚩 Mark for Review'}
       </button>
@@ -2417,6 +2416,8 @@ async function saveBookmark(i, questionId) {
   userAnswers[qIndex] = option;
   document.querySelectorAll(`[id^="opt-${qIndex}-"]`).forEach(l => l.classList.remove('selected'));
   labelEl.classList.add('selected');
+  const fi = fibInfo(currentQuestions[qIndex]);
+  if (fi) { const blank = document.querySelector('#qcard-' + qIndex + ' .q-text .fib'); if (blank) blank.innerHTML = fi.bank[option.charCodeAt(0) - 65]; }
   updateProgress();
   renderNavigator(currentQuestions.length);
   scheduleAutosave();
@@ -2502,8 +2503,10 @@ async function submitTest() {
   const answerPattern = {};
   currentQuestions.forEach((q, i) => {
     const given = userAnswers[i] || null;
-    const correct_ans = q.correct_answer;
-    answerPattern[i] = { given, correct: correct_ans, question: q.question, concept: q.concept || '' };
+    const correct_ans = correctOf(q);
+    const fi = fibInfo(q);
+    answerPattern[i] = { given, correct: correct_ans, question: fi ? fi.stem : q.question, concept: q.concept || '' };
+    if (fi) { answerPattern[i].givenText = given ? fi.bank[given.charCodeAt(0) - 65] : null; answerPattern[i].correctText = fi.bank[fi.ans]; }
     if (!given) skipped++;
     else if (given === correct_ans) correct++;
     else wrong++;
@@ -2583,8 +2586,8 @@ function showResult(correct, wrong, skipped, total, pct, answerPattern, attemptN
     return `
       <div class="review-item ${status}">
         <p class="review-q"><strong>${icon} Q${parseInt(i)+1}.</strong> ${a.question}</p>
-        ${status === 'wrong' ? `<p class="review-ans wrong-ans">Your answer: ${a.given} &nbsp;|&nbsp; <span class="correct-ans">Correct: ${a.correct}</span></p>` : ''}
-        ${status === 'skipped' ? `<p class="review-ans your-ans">Not attempted &nbsp;|&nbsp; <span class="correct-ans">Correct: ${a.correct}</span></p>` : ''}
+        ${status === 'wrong' ? `<p class="review-ans wrong-ans">Your answer: ${a.givenText || a.given} &nbsp;|&nbsp; <span class="correct-ans">Correct: ${a.correctText || a.correct}</span></p>` : ''}
+        ${status === 'skipped' ? `<p class="review-ans your-ans">Not attempted &nbsp;|&nbsp; <span class="correct-ans">Correct: ${a.correctText || a.correct}</span></p>` : ''}
         ${status === 'correct' ? `<p class="review-ans correct-ans">Correct ✓</p>` : ''}
       </div>`;
   }).join('');
@@ -2852,7 +2855,7 @@ async function loadBookmarks() {
         <p class="ri-chapter">Class ${q.class} · ${q.test_type} · Ch ${q.chapter}${q.chapter_name ? ': ' + q.chapter_name : ''}</p>
         <p style="margin-top:0.5rem;color:var(--white);font-size:0.88rem;">${q.question}</p>
         ${q.image_url ? `<img src="${driveDirectUrl(q.image_url)}" alt="Question image" style="max-width:100%;border-radius:3px;margin-top:0.6rem;"/>` : ''}
-        <p style="margin-top:0.6rem;font-size:0.78rem;color:var(--gold);"><strong>Correct answer:</strong> ${q.correct_answer} — ${fixOptionImages(q['option_' + (q.correct_answer || '').toLowerCase()]) || ''}</p>
+        <p style="margin-top:0.6rem;font-size:0.78rem;color:var(--gold);"><strong>Correct answer:</strong> ${(() => { const f = fibInfo(q); return f ? f.bank[f.ans] : (q.correct_answer + ' — ' + (fixOptionImages(q['option_' + (q.correct_answer || '').toLowerCase()]) || '')); })()}</p>
         ${b.remark ? `<p style="margin-top:0.5rem;padding:0.6rem;background:rgba(255,216,77,0.06);border-left:3px solid var(--gold);border-radius:3px;font-size:0.8rem;">📝 ${b.remark}</p>` : ''}
       </div>`;
   }).join('') || '<p style="color:var(--muted);">No bookmarked questions yet.</p>';
@@ -3028,6 +3031,8 @@ let loadedAnswerKey = null;
 let loadedQuestionImages = {};
 
 let extractedImageMap = {};
+let extractedFib = null;
+let loadedFib = null, loadedFibKey = null;
 
 // Groups an ordered list of paragraph texts into one block per question.
 // Keeps accumulating paragraphs until the accumulated text contains a full
@@ -3111,23 +3116,28 @@ async function extractTextFromFile(file) {
         return txt.value.trim();
       }).filter(Boolean);
 
-      const merged = groupParagraphsIntoQuestionBlocks(paragraphTexts);
+      const fibSec = lvSections(paragraphTexts);
+      extractedFib = fibSec ? { bank: lvBankItems(fibSec.bankParas), items: fibSec.fib, skipped: fibSec.skipped, mcqCount: 0 } : null;
+      const merged = groupParagraphsIntoQuestionBlocks(fibSec ? fibSec.mcq : paragraphTexts);
+      if (extractedFib) extractedFib.mcqCount = merged.length;
 
       const candidate = merged.join('\n@@QBLOCK@@\n');
       // Safety net: only trust this if it actually yields parseable questions
       // (or at least found images) — otherwise fall through to plain text below,
       // so an unusual document structure never silently breaks bulk upload.
-      if (merged.length > 0 && (Object.keys(parseQuestions(candidate)).length > 0 || Object.keys(localImages).length > 0)) {
+      if ((merged.length > 0 || fibSec) && (Object.keys(parseQuestions(candidate)).length > 0 || Object.keys(localImages).length > 0 || fibSec)) {
         extractedImageMap = localImages;
         return candidate;
       }
     }
 
     extractedImageMap = {};
+    extractedFib = null;
     const fallback = await mammoth.extractRawText({ arrayBuffer: await file.arrayBuffer() });
     return fallback.value;
   } else if (ext === 'pdf') {
     extractedImageMap = {};
+    extractedFib = null;
     const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
     let text = '';
     for (let i = 1; i <= pdf.numPages; i++) {
@@ -3240,12 +3250,21 @@ async function loadQuestionFile() {
     const text = await extractTextFromFile(file);
     loadedQuestions = parseQuestions(text);
     loadedQuestionImages = extractedImageMap;
+    loadedFib = null;
+    if (extractedFib) {
+      if (extractedFib.bank.length < 2) { loadedQuestions = null; statusEl.textContent = '⚠ Fill-in-the-blank questions were found, but the list of answers could not be read. Type the answers, separated by commas, on a line just before the first blank question.'; return; }
+      loadedFib = { bank: extractedFib.bank, skipped: extractedFib.skipped, rows: extractedFib.items.map((p, j) => {
+        let cnt = 0;
+        const stem = p.replace(/^\s*\d+[.)]\s*/, '').replace(/_{2,}|\.{4,}|\u2026{2,}|\[\s*\]/g, () => (cnt++, '<span class="fib">______</span>'));
+        return { num: extractedFib.mcqCount + j + 1, stem, cnt };
+      }) };
+    }
     const imgCount = Object.keys(loadedQuestionImages).length;
     const blankOptionNums = Object.keys(loadedQuestions).filter(n => {
       const q = loadedQuestions[n];
       return !q.option_a || !q.option_b || !q.option_c || !q.option_d;
     });
-    statusEl.textContent = `Loaded ${Object.keys(loadedQuestions).length} questions` +
+    statusEl.textContent = `Loaded ${Object.keys(loadedQuestions).length + (loadedFib ? loadedFib.rows.length : 0)} questions` + (loadedFib ? ` (${loadedFib.rows.length} fill-in-the-blank, word list of ${loadedFib.bank.length}: ${loadedFib.bank.join(', ')})` : '') +
       (imgCount ? ` (${imgCount} embedded image${imgCount > 1 ? 's' : ''} found)` : '') +
       `. Now load the answer key.` +
       (blankOptionNums.length ? ` ⚠ Question(s) #${blankOptionNums.join(', ')} have a blank option — likely a native Word equation with no picture fallback; edit them manually in Question Manager after upload.` : '');
@@ -3260,6 +3279,7 @@ async function loadKeyFile() {
   try {
     const text = await extractTextFromFile(file);
     loadedAnswerKey = parseAnswerKey(text);
+    loadedFibKey = lvKeyMap(text);
     statusEl.textContent = `Loaded ${Object.keys(loadedAnswerKey).length} answers. Click "Combine & Upload" when ready.`;
   } catch (err) { statusEl.textContent = 'Error: ' + err.message; }
 }
@@ -3297,8 +3317,27 @@ async function submitBulkUpload() {
     });
   }
 
+  const badF = [];
+  if (loadedFib) {
+    const b = loadedFib.bank, pad = i => b[i] !== undefined ? b[i] : '—';
+    for (const r of loadedFib.rows) {
+      const k = loadedFibKey && loadedFibKey[r.num];
+      const idx = k ? lvResolve(k.ans, b) : -1;
+      if (r.cnt !== 1 || idx < 0) { badF.push(r.num); continue; }
+      rows.push({
+        class: cls, test_type: type, chapter, chapter_name: chapterName,
+        question: fibEncode(r.stem, b, idx),
+        option_a: pad(0), option_b: pad(1), option_c: pad(2), option_d: pad(3),
+        correct_answer: String.fromCharCode(65 + Math.min(idx, 3)), concept: k.concept || '', image_url: null
+      });
+    }
+  }
   if (missing.length > 0) {
     statusEl.textContent = `⚠ Question(s) #${missing.join(', ')} have no matching answer in the key — fix numbering and reload.`;
+    return;
+  }
+  if (badF.length > 0) {
+    statusEl.textContent = `⚠ Fill-in-the-blank question(s) #${badF.join(', ')}: each needs exactly one blank, and its answer in the key must be one of the words in the list (or that word’s letter/number).`;
     return;
   }
 
@@ -3310,6 +3349,7 @@ async function submitBulkUpload() {
   loadedQuestions = null;
   loadedAnswerKey = null;
   loadedQuestionImages = {};
+  loadedFib = null; loadedFibKey = null;
   document.getElementById('q-file').value = '';
   document.getElementById('key-file').value = '';
   loadMasterQuestions();
@@ -3453,7 +3493,8 @@ async function liveDocxParas(file,warn){
   return out;
 }
 /* ===== Fill-in-the-blanks (word list) support ===== */
-const LV_BLANK=/_{2,}|\.{4,}|\u2026{2,}|\[\s*\]/,
+const LV_BLANK=/_{2,}|\.{4,}|\u2026{2,}|\[\s*\]/,   // a blank = __ (two or more underscores), ...., …… or [ ]
+  
   LV_MCQ_SEQ=/\(?A\)?[.)]\s[\s\S]*?\(?B\)?[.)]\s/i,LV_OPT_START=/^\s*\(?[A-D]\)?[.)]\s/i,LV_A_START=/^\s*\(?A\)?[.)]\s/i,
   LV_HEAD=/fill in|choose|select|word ?bank|word list|from the (?:list|box|following|given)|options|answers|given below|^\s*(?:words?|list|bank)\s*[:：]/i;
 const lvPlain=h=>String(h||'').replace(/<math[\s\S]*?<\/math>/g,' ').replace(/<[^>]+>/g,'').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&');
@@ -3507,6 +3548,24 @@ function lvResolve(raw,bank){
   if(/^\d{1,2}$/.test(t)){i=+t-1;if(i>=0&&i<bank.length)return i}
   return -1;
 }
+/* Practice-test fill-in-the-blank: the word list and the answer are kept in a hidden marker inside the question text */
+const FIB_MARK_RE=/<span class="fibdata"[^>]*data-fib="([^"]+)"[^>]*><\/span>/;
+function fibEncode(stem,bank,ans){return stem+'<span class="fibdata" style="display:none" data-fib="'+encodeURIComponent(JSON.stringify({b:bank,a:ans}))+'"></span>'}
+function fibInfo(q){const m=q&&q.question&&String(q.question).match(FIB_MARK_RE);if(!m)return null;try{const d=JSON.parse(decodeURIComponent(m[1]));return {bank:d.b,ans:d.a,stem:q.question.replace(FIB_MARK_RE,'')}}catch(e){return null}}
+const correctOf=q=>{const f=fibInfo(q);return f?String.fromCharCode(65+f.ans):q.correct_answer};
+function qStemHtml(q,i){const f=fibInfo(q);if(!f)return q.question;
+  const g=userAnswers[i];return f.stem.replace(/<span class="fib">[\s\S]*?<\/span>/,'<span class="fib">'+(g?f.bank[g.charCodeAt(0)-65]:'&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;')+'</span>')}
+function optionsBlock(q,i){
+  const f=fibInfo(q);
+  if(f)return '<div class="options-list fib-bank"><p class="fib-head">Choose the word that fills the blank</p>'+f.bank.map((w,k)=>{const L=String.fromCharCode(65+k);
+    return `<label class="option-label ${userAnswers[i]===L?'selected':''}" id="opt-${i}-${L}" onclick="selectAnswer(${i},'${L}',this)"><input type="radio" name="q${i}" value="${L}" ${userAnswers[i]===L?'checked':''}/><span>${w}</span></label>`}).join('')+'</div>';
+  return '<div class="options-list">'+['A','B','C','D'].map(opt=>`
+          <label class="option-label ${userAnswers[i] === opt ? 'selected' : ''}" id="opt-${i}-${opt}" onclick="selectAnswer(${i},'${opt}',this)">
+            <input type="radio" name="q${i}" value="${opt}" ${userAnswers[i] === opt ? 'checked' : ''}/>
+            <span><strong>${opt}.</strong> ${fixOptionImages(q['option_' + opt.toLowerCase()])}</span>
+          </label>
+        `).join('')+'</div>';
+}
 async function liveParse(){
   const st=document.getElementById('lv-status'),qf=document.getElementById('lv-qf').files[0],kf=document.getElementById('lv-kf').files[0];
   if(!document.getElementById('lv-title').value.trim()||!document.getElementById('lv-start').value||!qf||!kf){alert('Title, start time, questions file and answer key are required');return}
@@ -3540,7 +3599,7 @@ async function liveParse(){
     if(bad.length){st.textContent='⚠ Fix question(s) #'+bad.join(', ')+' (answer missing in key, or an option is blank).';return}
     if(badF.length){st.textContent='⚠ Fix fill-in-the-blank question(s) #'+badF.join(', ')+': each needs exactly one blank, and its answer in the key must be one of the words in the list (or that word’s letter/number).';return}
     const keyN=Object.keys(ks).filter(n=>+n<=m).length+Object.keys(kb).filter(n=>+n>m).length;
-    if(keyN!==questions.length)warn.add(`Answer key has ${keyN} answers but the paper has ${questions.length} questions.`);
+    if(keyN!==questions.length)warn.add(`Answer key has ${keyN} answers but the paper has ${questions.length} questions.`+(keyN>questions.length?' If some are fill-in-the-blank questions, write each blank with two or more underscores (__).':''));
     livePending=questions;
     const nf=questions.filter(q=>q.fib).length;
     st.innerHTML=`✓ ${questions.length} questions read`+(nf?` (${questions.length-nf} multiple-choice + ${nf} fill-in-the-blank, word list of ${bank.length})`:'')+'.'+[...warn].map(w=>'<br><span style="color:#ffb347;">⚠ '+liveEsc(w)+'</span>').join('');
@@ -3966,9 +4025,11 @@ function hashStr(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|
 async function saveWrongToRevise(){   // called after every practice test
   try{
     const bad=[],good=[];
-    currentQuestions.forEach((q,i)=>{const g=userAnswers[i];if(!g)return;const ref='p:'+hashStr(q.question||'');
-      if(g===q.correct_answer)good.push(ref);
-      else bad.push({user_id:currentUser.id,source:'practice',ref,done:false,qdata:{format:'text',question:q.question,options:[q.option_a,q.option_b,q.option_c,q.option_d],correct:'ABCD'.indexOf(q.correct_answer),given:'ABCD'.indexOf(g),topic:(typeof currentChapterName!=='undefined'&&currentChapterName)||q.concept||'',exam:'Practice test'}})});
+    currentQuestions.forEach((q,i)=>{const g=userAnswers[i];if(!g)return;const ref='p:'+hashStr(q.question||''),ca=correctOf(q),fi=fibInfo(q);
+      if(g===ca)good.push(ref);
+      else bad.push({user_id:currentUser.id,source:'practice',ref,done:false,qdata:fi?
+        {format:'html',question:fi.stem,options:fi.bank,correct:fi.ans,given:g.charCodeAt(0)-65,topic:(typeof currentChapterName!=='undefined'&&currentChapterName)||q.concept||'',exam:'Practice test'}:
+        {format:'text',question:q.question,options:[q.option_a,q.option_b,q.option_c,q.option_d],correct:'ABCD'.indexOf(q.correct_answer),given:'ABCD'.indexOf(g),topic:(typeof currentChapterName!=='undefined'&&currentChapterName)||q.concept||'',exam:'Practice test'}})});
     if(bad.length)await sb.from('revise_items').upsert(bad,{onConflict:'user_id,ref'});
     if(good.length)await sb.from('revise_items').update({done:true}).eq('user_id',currentUser.id).in('ref',good);
   }catch(e){console.warn('revise list',e)}
@@ -4480,11 +4541,11 @@ async function loadMasterQuestions() {
       <td><input type="checkbox" class="q-select-checkbox" data-id="${q.id}" onchange="toggleQuestionSelect('${q.id}', this.checked)"/></td>
       <td>${i+1}</td>
       <td style="max-width:300px;">${q.question}</td>
-      <td style="font-size:0.75rem;">A:${fixOptionImages(q.option_a)}<br>B:${fixOptionImages(q.option_b)}<br>C:${fixOptionImages(q.option_c)}<br>D:${fixOptionImages(q.option_d)}</td>
-      <td><strong style="color:var(--gold)">${q.correct_answer}</strong></td>
+      <td style="font-size:0.75rem;">${fibInfo(q) ? '<em>Fill in the blank — word list:</em> ' + fibInfo(q).bank.join(', ') : 'A:' + fixOptionImages(q.option_a) + '<br>B:' + fixOptionImages(q.option_b) + '<br>C:' + fixOptionImages(q.option_c) + '<br>D:' + fixOptionImages(q.option_d)}</td>
+      <td><strong style="color:var(--gold)">${fibInfo(q) ? fibInfo(q).bank[fibInfo(q).ans] : q.correct_answer}</strong></td>
       <td style="font-size:0.75rem;">${q.concept || '-'}</td>
       <td>
-        <button class="btn-mark" onclick="editQuestion('${q.id}')">Edit</button>
+        ${fibInfo(q) ? '' : `<button class="btn-mark" onclick="editQuestion('${q.id}')">Edit</button>`}
         <button class="btn-delete" onclick="deleteQuestion('${q.id}')">Delete</button>
       </td>
     </tr>`).join('');
